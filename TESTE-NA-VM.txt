@@ -3,6 +3,18 @@ OBS: a partir da 1.7.1 o DiagBIG.exe ja traz o botao "Manutencao do banco (force
      Nele: porta de manutencao = 3307, ou a proxima livre se o cliente ja usa a 3307; aplicar o force pede DUAS confirmacoes. Testes: secao "BOTAO Manutencao do banco" abaixo (opcoes 25 a 27 e 31 a 34).
 =========================================
 
+=== 1.7.4: O QUE TESTAR (cenario pronto: SIMULAR.bat, opcao P) ===
+Como rodar: copie DiagBIG.exe + a pasta simulador para C:\DiagBIG_rel (a VM volta de snapshot sem ela), abra o SIMULAR.bat
+COMO ADMINISTRADOR e escolha P (digite SIM). Leva ~10 min: o teste C espera 6 min sem erro com o banco no ar (a regra pede 5).
+Antes: base limpa (my.ini sem doublewrite OFF/flush 2/force; .err sem erro). Resultado: DiagBIG_relatorios\Simulador_casos174-resultado.txt
+  A) Opcao 36 (tabelas entre crases, InnoDB 10.4): PARA O N1 = N2 / so tabelas, lista gerente.edelivery_track e
+     gerente.trigger_comunc_log_exec, SEM a linha da bateria CR2032 (relogio OK), roteiro com CHECK TABLE.
+  C) Mesmo .err, 6 min depois (banco no ar, sem erro): PARA O N1 comeca com "TERMINAL SAUDAVEL ... nao reinstalar".
+  B) Opcao 37 (.err com mais de 10 MB, erro antigo no comeco): bloco do banco traz "Varredura do resto do .err" com
+     gerente.plugpharma_atividades, gerente.estoque_comunic e a queda 0xc0000005.
+Individual: opcao 36 ou 37, depois C (coleta) e 9 (restaurar o .err).
+
+
 Antes de começar
 - Copie a pasta DiagBIG inteira para a VM (por exemplo, para C:\DiagBIG).
 - O DiagBIG pede elevação (UAC). Aceite.

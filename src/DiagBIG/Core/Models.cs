@@ -87,6 +87,8 @@ namespace DiagBIG.Core
         public bool Truncated { get; set; }
         public long FileSize { get; set; }
         public long BytesRead { get; set; }
+        /// <summary>A varredura rápida do resto do arquivo (tabelas e quedas) rodou.</summary>
+        public bool HistoryScanned { get; set; }
     }
 
     /// <summary>Encaminhamentos possíveis para o N1; a tela inicial mostra só o necessário de cada um.</summary>
@@ -139,6 +141,15 @@ namespace DiagBIG.Core
         public List<string> IpAddresses { get; } = new List<string>();
         /// <summary>true = algum serviço do banco está rodando agora; false = nenhum; null = sem serviço encontrado.</summary>
         public bool? DbServiceRunning { get; set; }
+        /// <summary>Última subida do banco ("ready for connections") lida no .err.</summary>
+        public DateTime? DbLastReady { get; set; }
+        /// <summary>Último DISM e última verificação do SFC vistos no dism.log/CBS.log.</summary>
+        public DateTime? RepairLastDism { get; set; }
+        public DateTime? RepairLastSfc { get; set; }
+        /// <summary>Preenchido pelo plano quando os erros do relatório são anteriores a um reparo que deu certo.</summary>
+        public string PostRepairNote { get; set; }
+        /// <summary>Aviso informativo: há atividade de DISM/SFC depois da última falha (não prova reparo).</summary>
+        public string RepairHint { get; set; }
         /// <summary>Serviços de banco com inicialização DESATIVADA (podem ser restos de uma troca de servidor/banco).</summary>
         public List<string> DisabledDbServices { get; } = new List<string>();
         /// <summary>Resultado do winmgmt /verifyrepository (só leitura).</summary>

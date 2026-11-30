@@ -50,6 +50,99 @@ namespace DiagBIG.Tests
         }
 
         [Fact]
+        public void InnoDB104_TabelaComCrases_EhCasoDeTabelas_ESemAvisoDeRelogioComRelogioOk()
+        {
+            // Caso real de cliente (25/11/2026): InnoDB 10.4 cita `banco`.`tabela`; antes caía em "reinstalar" e mandava conferir a bateria.
+            var linhas = new[]
+            {
+                "2026-11-25 10:34:16 3 [ERROR] InnoDB: Corruption of an index tree: table `gerente`.`trigger_comunc_log_exec` index `PRIMARY`, father ptr page no 10813, child page no 1835",
+                "2026-11-25 10:34:16 3 [ERROR] [FATAL] InnoDB: You should dump + drop + reimport the table to fix the corruption.",
+                "261125 10:34:16 [ERROR] mysqld got exception 0x80000003 ;",
+                "2026-11-25 10:20:34 30 [ERROR] InnoDB: Index `date_time` of table `gerente`.`edelivery_track` is corrupted",
+                "2026-11-25  9:31:31 135 [ERROR] InnoDB: Clustered record for sec rec not found index `date_time` of table `gerente`.`edelivery_track`",
+            };
+            var occ = linhas.Select(l => new Occurrence { Time = Now, Message = l, SummaryKey = l }).ToArray();
+            var d = Run(null, Block(BlockTag.Db, occ));
+            var tabs = Diagnosis.DamagedTables(occ);
+            Assert.Contains("gerente.edelivery_track", tabs);
+            Assert.Contains("gerente.trigger_comunc_log_exec", tabs);
+            Assert.Equal(N1Case.Tabelas, d.N1Kind);
+            Assert.DoesNotContain(d.N1, x => x.Contains("CR2032"));
+        }
+
+        static ReportData DepoisDoReparo(int minutosDesdeUltimoErro, int minutosDepoisDoErroQueSubiu, bool force = false, bool comReparoWindows = false)
+        {
+            var d = Run(x =>
+            {
+                x.CollectedAt = Now.AddMinutes(minutosDesdeUltimoErro);
+                x.DbServiceRunning = true;
+                x.DbLastReady = Now.AddMinutes(minutosDepoisDoErroQueSubiu);
+                if (comReparoWindows) { x.RepairLastDism = Now.AddHours(1); x.RepairLastSfc = Now.AddHours(1); }
+            }, new[] { Block(BlockTag.Db, Table(), Sys()) }.Concat(comReparoWindows ? new[] { Block(BlockTag.Repair, Dism()) } : new ReportBlock[0]).ToArray());
+            return d;
+        }
+
+        [Fact]
+        public void DepoisDoReparo_BancoNoArSemErro_NaoMandaReinstalar_EAvisaQueOsErrosSaoAntigos()
+        {
+            var d = DepoisDoReparo(40, 10);
+            Assert.NotEqual(N1Case.Reinstalar, d.N1Kind);
+            Assert.NotEqual(N1Case.Tabelas, d.N1Kind);
+            Assert.Contains("TERMINAL SAUDÁVEL", d.N1[0]);
+            Assert.Contains("não reinstalar", d.N1[0]);
+            Assert.Contains("CHECK TABLE", d.N1[0]);
+        }
+
+        [Fact]
+        public void TerminalSaudavel_NaoAparece_ComErroDeDisco()
+        {
+            var d = Run(x => { x.CollectedAt = Now.AddMinutes(40); x.DbServiceRunning = true; x.DbLastReady = Now.AddMinutes(10); },
+                        Block(BlockTag.Db, Table(), Sys()), Block(BlockTag.Disk, BadBlock()));
+            Assert.Equal(N1Case.TrocarDisco, d.N1Kind);
+            Assert.DoesNotContain(d.N1, x => x.Contains("TERMINAL SAUDÁVEL"));
+        }
+
+        [Fact]
+        public void DepoisDoReparo_CincoMinutosJaBastam_SemEsperarMais()
+        {
+            var d = DepoisDoReparo(6, 1);
+            Assert.Contains("TERMINAL SAUDÁVEL", d.N1[0]);
+        }
+
+        [Fact]
+        public void DepoisDoReparo_BancoSubiuAntesDoUltimoErro_ContinuaProblema()
+        {
+            var d = DepoisDoReparo(40, -10);
+            Assert.Equal(N1Case.Reinstalar, d.N1Kind);
+            Assert.DoesNotContain(d.N1, x => x.Contains("TERMINAL SAUDÁVEL"));
+        }
+
+        [Fact]
+        public void DepoisDoReparo_SilencioCurtoDemais_ContinuaProblema()
+        {
+            var d = DepoisDoReparo(3, 1);
+            Assert.NotEqual(N1Case.Nada, d.N1Kind);
+            Assert.DoesNotContain(d.N1, x => x.Contains("TERMINAL SAUDÁVEL"));
+        }
+
+        [Fact]
+        public void DepoisDoReparo_AtividadeDeDismESfcDepoisDaFalha_NaoContaComoReparo_SoAvisa()
+        {
+            // VM: dism.log e CBS.log recebem linhas de manutenção automática depois de uma falha antiga; isso não prova reparo.
+            var d = Run(x => { x.RepairLastDism = Now.AddHours(1); x.RepairLastSfc = Now.AddHours(1); }, Block(BlockTag.Repair, Dism()));
+            Assert.Equal(N1Case.ReparoWindows, d.N1Kind);
+            Assert.DoesNotContain(d.N1, x => x.Contains("TERMINAL SAUDÁVEL"));
+            Assert.Contains(d.N1, x => x.StartsWith("OBS: o dism.log/CBS.log") && x.Contains("confirmar com quem atendeu"));
+        }
+
+        [Fact]
+        public void DepoisDoReparo_ReparoDoWindowsFalhouDepoisDoUltimoDism_ContinuaProblema()
+        {
+            var d = Run(x => { x.RepairLastDism = Now.AddMinutes(-30); }, Block(BlockTag.Repair, Dism()));
+            Assert.Equal(N1Case.ReparoWindows, d.N1Kind);
+        }
+
+        [Fact]
         public void Caso2_SoTabelas_N2Sistema_ComForceE3307_EAviso20h()
         {
             var d = Run(null, Block(BlockTag.Db, Table()));
@@ -61,8 +154,11 @@ namespace DiagBIG.Tests
             Assert.Contains("Após as 20:00", t);
             Assert.Contains("movimento", t);
             Assert.Contains("innodb_doublewrite=ON", t);
-            Assert.Contains("ALTER TABLE", t);
-            Assert.Contains("TIRAR o innodb_force_recovery", t);
+            string flat = System.Text.RegularExpressions.Regex.Replace(t, @"\s+", " ");
+            Assert.Contains("OPTIMIZE TABLE", flat);
+            Assert.Contains("CHECK TABLE", flat);
+            Assert.Contains("DROP TABLE", flat);
+            Assert.Contains("TIRAR o innodb_force_recovery", flat);
             Assert.Contains("acertasequenciador.exe", t);
         }
 
@@ -74,7 +170,8 @@ namespace DiagBIG.Tests
             Assert.Contains("Caso do N2", plan);
             Assert.Contains("bigupdate.exe", plan);
             Assert.DoesNotContain("TENTAR SALVAR OS DADOS", plan);
-            Assert.DoesNotContain("mysqldump", plan);
+            Assert.Contains("CHECK TABLE", plan);
+            Assert.Contains("mysqldump banco tabela", plan); // dump só da tabela que não passou no CHECK TABLE, não do banco todo
         }
 
         [Fact]

@@ -21,7 +21,7 @@ if not exist "%DIAG%" set DIAG=%~dp0DiagBIG.exe
 
 :menu
 echo.
-echo ===== SIMULADOR DiagBIG 1.7.3 =====
+echo ===== SIMULADOR DiagBIG 1.7.4 =====
 echo  Eventos do Windows:
 echo   1 - Disco: bad block (disk 7, com ID Harddisk0\DR0)   -^> TROCAR DISCO
 echo   2 - NTFS 55 com "volume ??" (sem unidade)               -^> Unidade NAO INFORMADA
@@ -66,6 +66,10 @@ echo  32 - LIBERAR as portas (encerra os listeners)
 echo  34 - RESTAURAR o my.ini que o 33 guardou (porta do cliente de volta)
 echo  Detalhe do reinicio solicitado (1.7.3):
 echo  35 - Grava User32 1074 com usuario, motivo e comentario   -^> aparece sob DESLIGAR/REINICIAR SOLICITADO
+echo  Novidades da 1.7.4 (cenarios 36 e 37; P roda e confere tudo, leva ~10 min por causa da espera de 6 min):
+echo  36 - .err com tabelas entre crases (InnoDB 10.4)        -^> so tabelas, sem linha da bateria
+echo  37 - .err maior que 10 MB com erro antigo no comeco     -^> varredura do arquivo inteiro
+echo   P - TESTES DA 1.7.4 EM SEQUENCIA (A tabelas, C depois do reparo, B arquivo grande) e restaura o .err
 echo   N - OS 8 CASOS DO N1 EM SEQUENCIA (limpa os logs, usa --dias 7, confere QUEM ACIONAR, restaura)
 echo   T - TODOS DE UMA VEZ: 14, 15, 16, 18, 6, 10, 12, coleta, mostra tudo e restaura (11, 9, 19, 17)
 echo  Coleta e limpeza:
@@ -81,6 +85,7 @@ if /i "%op%"=="G" goto janela
 if /i "%op%"=="L" goto limpar
 if /i "%op%"=="T" goto todos
 if /i "%op%"=="N" goto casos
+if /i "%op%"=="P" goto casos174
 if /i "%op%"=="R" goto relteste
 if "%op%"=="25" goto preparabotao
 echo opcao %op% >> "%LOG%"
@@ -155,6 +160,17 @@ echo ==== 8 CASOS DO N1 ==== >> "%LOG%"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0casos.ps1" -Diag "%DIAG%" -Pasta "%~dp0." -Saida "%OUT%\Simulador_casos-resultado.txt"
 echo.
 echo Resultado salvo em %OUT%\Simulador_casos-resultado.txt
+goto menu
+
+:casos174
+if not exist "%DIAG%" (echo DiagBIG.exe nao encontrado. & goto menu)
+echo Isto APAGA os logs Sistema e Aplicativo desta VM, mexe no .err (restaura no fim) e ESPERA 6 MINUTOS no meio.
+set /p ok=Digite SIM para continuar: 
+if /i not "%ok%"=="SIM" goto menu
+echo ==== TESTES 1.7.4 ==== >> "%LOG%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0casos174.ps1" -Diag "%DIAG%" -Pasta "%~dp0." -Saida "%OUT%\Simulador_casos174-resultado.txt"
+echo.
+echo Resultado salvo em %OUT%\Simulador_casos174-resultado.txt
 goto menu
 
 :todos

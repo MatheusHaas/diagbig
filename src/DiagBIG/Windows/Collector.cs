@@ -128,7 +128,7 @@ namespace DiagBIG.Windows
             diskSection.Blocks.Add(smartBlock);
             d.Summary.Add(smartSummary);
             progress("Lendo dism.log e CBS.log...");
-            ReportBlock repair = ReadRepairLogs(d.Since);
+            ReportBlock repair = ReadRepairLogs(d);
             diskSection.Blocks.Add(repair);
             if (!repair.InfoOnly)
                 d.Summary.Add(ReportBuilder.Summarize("REPARO DO WINDOWS (DISM/SFC)", new[] { repair }));
@@ -360,13 +360,30 @@ namespace DiagBIG.Windows
             {
                 ErrReadResult read = ErrTailReader.ReadTail(t.ErrPath, Config.ErrTailBytes);
                 ErrAnalysis an = ErrLogAnalyzer.Analyze(read.Text, d.Since);
+                foreach (string ln in (read.Text ?? "").Split('\n'))
+                    if (ln.IndexOf("ready for connections", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        DateTime? rt = ErrLogAnalyzer.TryParseLineDate(ln);
+                        if (rt.HasValue && (d.DbLastReady == null || rt.Value > d.DbLastReady.Value)) d.DbLastReady = rt;
+                    }
                 b.Info.Add("Leitura .......: " + (read.Truncated
                     ? "últimos " + ReportBuilder.FormatBytes(read.BytesRead) + " de " + ReportBuilder.FormatBytes(read.FileSize)
                     : "arquivo inteiro (" + ReportBuilder.FormatBytes(read.FileSize) + ")") + ", " + read.EncodingName);
                 b.Info.Add("Cobertura .....: " + (an.FirstDate == null
                     ? "nenhuma linha com data (todas as linhas relevantes foram incluídas)"
                     : "leitura do .err cobre desde " + ReportBuilder.DateTimeShort(an.FirstDate) + " até " + ReportBuilder.DateTimeShort(an.LastDate)));
-                d.ErrCoverages.Add(new ErrCoverage { Label = t.Label, FirstDate = an.FirstDate, Truncated = read.Truncated, FileSize = read.FileSize, BytesRead = read.BytesRead });
+                ErrHistory hist = null;
+                if (read.Truncated)
+                {
+                    try { hist = ErrHistoryScanner.Scan(t.ErrPath, read.StartOffset, Config.ErrHistoryBudget); }
+                    catch (Exception ex) { b.Info.Add("AVISO: varredura do restante do .err falhou: " + ex.Message); }
+                }
+                d.ErrCoverages.Add(new ErrCoverage { Label = t.Label, FirstDate = an.FirstDate, Truncated = read.Truncated, FileSize = read.FileSize, BytesRead = read.BytesRead, HistoryScanned = hist != null });
+                if (hist != null)
+                {
+                    b.Info.AddRange(ErrHistoryScanner.Describe(hist, d.Since));
+                    b.Occurrences.AddRange(ErrHistoryScanner.ToOccurrences(hist, d.Since));
+                }
                 var notes = new List<string>();
                 if (t.FallbackNote != null) notes.Add(t.FallbackNote);
                 if (read.Truncated && an.FirstDate != null && an.FirstDate.Value > d.Since)
@@ -411,8 +428,9 @@ namespace DiagBIG.Windows
         }
 
         /// <summary>DISM e SFC deixam o resultado em dism.log e CBS.log; se alguém já tentou reparar e falhou, aparece aqui.</summary>
-        static ReportBlock ReadRepairLogs(DateTime since)
+        static ReportBlock ReadRepairLogs(ReportData d)
         {
+            DateTime since = d.Since;
             var b = new ReportBlock { Title = "REPARO DO WINDOWS (DISM/SFC JÁ EXECUTADOS)", IsEvents = false, Tag = BlockTag.Repair };
             try
             {
@@ -430,6 +448,7 @@ namespace DiagBIG.Windows
                 }
                 RepairResult r = RepairLogAnalyzer.Analyze(dism, cbs, since);
                 b.Occurrences.AddRange(r.Failures);
+                d.RepairLastDism = r.LastDismRun; d.RepairLastSfc = r.LastSfcVerify;
                 b.Info.Add("DISM e SFC registram o resultado aqui. Só aparece o que alguém já rodou (DISM /RestoreHealth, sfc /scannow).");
                 b.Info.Add("Último DISM no período: " + (r.LastDismRun == null ? "nenhum" : ReportBuilder.DateTimeLong(r.LastDismRun)) +
                            " | última verificação do SFC: " + (r.LastSfcVerify == null ? "nenhuma" : ReportBuilder.DateTimeLong(r.LastSfcVerify)) +

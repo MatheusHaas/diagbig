@@ -48,7 +48,8 @@ namespace DiagBIG.Core
             "Address already in use", "Can't start server", "Bind on TCP/IP port", "Can't open shared library", "Unknown/unsupported storage engine",
             "Can't create/write to file", "Fatal error: Can't open and lock privilege tables",
         };
-        static readonly string[] TableCorruptTerms = { "marked as crashed", "Incorrect key file", "Database page corruption", "flag mismatch", "wrong order", "wrong owned count", "Summed data size" };
+        static readonly string[] TableCorruptTerms = { "marked as crashed", "Incorrect key file", "Database page corruption", "flag mismatch", "wrong order", "wrong owned count", "Summed data size",
+            "Corruption of an index tree", "is corrupted", "newer than the system-wide", "Clustered record for sec rec not found", "Flagged corruption" };
         static readonly string[] CrashTerms = { "got exception", "Assertion failure", "got signal" };
         static readonly string[] MemoryTerms = { "MAGIC_N", "Out of memory", "got signal 11" };
 
@@ -163,7 +164,7 @@ namespace DiagBIG.Core
                     it.Verdict = DiagVerdict.Provavel;
                     it.Evidence = tables.Count + " tabela(s) com erro e nada indicando arquivos de sistema do banco:" + TableLines(tables, 15, "        ");
                     it.Action = "O problema parece restrito às tabelas citadas; NÃO precisa reinstalar nem trocar o servidor por isso. MyISAM: REPAIR TABLE (ou myisamchk). " +
-                                "InnoDB: subir com innodb_force_recovery=1 ou 2, somente, na porta 3307 de manutenção, e recriar a tabela ou restaurá-la do backup. Se não resolver, equipe técnica.";
+                                "InnoDB: subir com innodb_force_recovery=1 ou 2, somente, na porta 3307 de manutenção; OPTIMIZE TABLE e depois CHECK TABLE (deve dar OK); se não der, dump da tabela, DROP e reimport (ou restaurar do backup). Se não resolver, equipe técnica.";
                     if (hwEvidence) it.Action += " Mas há indício de hardware abaixo: tratar a causa, senão outras tabelas corrompem.";
                 }
                 else if (tables.Count > 0)

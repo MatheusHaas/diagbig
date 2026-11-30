@@ -320,3 +320,4 @@ Tudo o que é ajustável está em [`src/DiagBIG/Core/Config.cs`](src/DiagBIG/Cor
 | 1.7.0 | Tela essencial por caso; Manutenção do banco; Reparar WMI; menu Ferramentas; relatórios por procedimento |
 | 1.7.1 | Botão de manutenção incluído por padrão (porta 3307 ou a próxima livre, duas confirmações); quebra de linha nas telas e relatórios |
 | 1.7.2 | LIGA/DESLIGA agrupado mostra usuário, processo, tipo, motivo e comentário do User32 1074 |
+| 1.7.4 | InnoDB 10.4 (tabela entre crases) reconhecida: "só tabelas" deixa de virar "reinstalar"; sem a linha da bateria (CR2032) quando o relógio está OK; roteiro das tabelas com OPTIMIZE, CHECK TABLE e dump/DROP/reimport; varredura do `.err` inteiro (`Core/ErrHistoryScanner.cs`: tabelas e quedas antes dos últimos 10 MB); "TERMINAL SAUDÁVEL" quando o banco subiu depois do último erro, sem force e 5 min sem erro, e, para o DISM/SFC, só uma linha OBS (o `dism.log`/`CBS.log` não provam reparo bem-sucedido) |

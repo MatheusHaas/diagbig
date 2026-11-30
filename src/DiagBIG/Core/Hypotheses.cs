@@ -15,6 +15,7 @@ namespace DiagBIG.Core
         {
             "corrupt", "wrong order", "wrong owned count", "marked as crashed", "Assertion failure",
             "Database page corruption", "Incorrect key file", "flag mismatch", "Summed data size",
+            "Clustered record for sec rec not found",
         };
         /// <summary>Erro de memória do próprio banco (estrutura em memória corrompida, falta de memória).</summary>
         static readonly string[] DbMemoryErrorTerms = { "MAGIC_N", "Out of memory", "got signal 11" };
@@ -33,6 +34,8 @@ namespace DiagBIG.Core
 
         static readonly string[] StartupFailureTerms = { "init function returned error", "Unknown/unsupported storage engine" };
         static readonly Regex CorruptFileRx = new Regex(@"'(?:[^']*[\\/])?([^\\/']+)[\\/]([^\\/']+)\.ibd'", RegexOptions.Compiled);
+        /// <summary>InnoDB 10.4+: "... of table `banco`.`tabela` ..." (com crases).</summary>
+        static readonly Regex CorruptBacktickRx = new Regex(@"table\s+`([^`]+)`\.`([^`]+)`", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         static readonly Regex CorruptSpaceRx = new Regex(@"tablespace\s+([\w$]+)/([\w$#]+)", RegexOptions.Compiled);
 
         /// <summary>Tentativas de subir o banco que falharam (InnoDB aborta na inicialização), do .err e dos eventos do Windows.</summary>
@@ -52,7 +55,10 @@ namespace DiagBIG.Core
             foreach (Occurrence o in lines)
             {
                 string msg = o.Message ?? "";
-                if (msg.IndexOf("corrupt", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (msg.IndexOf("corrupt", StringComparison.OrdinalIgnoreCase) < 0 &&
+                    msg.IndexOf("newer than the system-wide", StringComparison.OrdinalIgnoreCase) < 0 &&
+                    msg.IndexOf("Clustered record for sec rec not found", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                foreach (Match m in CorruptBacktickRx.Matches(msg.Split('\n')[0])) set.Add(m.Groups[1].Value + "." + m.Groups[2].Value);
                 foreach (Match m in CorruptFileRx.Matches(msg)) set.Add(m.Groups[1].Value + "." + m.Groups[2].Value);
                 foreach (Match m in CorruptSpaceRx.Matches(msg)) set.Add(m.Groups[1].Value + "." + m.Groups[2].Value);
             }

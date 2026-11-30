@@ -240,6 +240,23 @@ BANCO (nome do serviço)
       para o sistema do cliente não conectar nele. Depois: remover a linha,
       voltar a porta, recriar o banco e restaurar.
 
+  VARREDURA DO .err INTEIRO (1.7.4): o DiagBIG lê em detalhe só os últimos 10 MB do
+  .err. O que vem antes é varrido por inteiro (do mais recente para o mais antigo,
+  no máximo 120 s) e o bloco do banco lista as TABELAS citadas com corrupção
+  (tipo, quantas vezes, de/até quando) e as QUEDAS do mysqld por data. Erro de
+  índice só aparece no .err quando alguém usa o registro: depois do reparo, rode
+  CHECK TABLE em todas as tabelas citadas (ou mysqlcheck -c na base).
+
+  TERMINAL SAUDÁVEL (1.7.4): o DiagBIG só LÊ os logs; não repara nada. Se não há erro de
+  disco, o serviço está rodando, o my.ini não tem innodb_force_recovery, o banco subiu
+  depois do último erro e há 5 min ou mais sem nenhum erro (no .err e nos eventos do
+  Windows), o PARA O N1 começa com "TERMINAL SAUDÁVEL" e deixa de mandar reinstalar: os
+  erros listados são anteriores ao ajuste. Confirmar na hora com CHECK TABLE e com
+  bigupdate, acertaestrutura e acertasequenciador; depois de algumas horas de uso,
+  rodar o DiagBIG de novo. Para o DISM/SFC o relatório NÃO conclui nada (o dism.log e o
+  CBS.log também recebem linhas da manutenção automática do Windows): se houver
+  atividade depois da última falha, só traz uma linha OBS para confirmar antes de repetir.
+
 EVENTOS DO BANCO NO WINDOWS
   Banco que travou (Application Error 1000) ou serviço do banco que parou
   ou não iniciou (Service Control Manager).

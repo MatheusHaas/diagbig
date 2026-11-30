@@ -5,7 +5,7 @@ namespace DiagBIG.Core
     /// </summary>
     public static class Config
     {
-        public const string Version = "1.7.3";
+        public const string Version = "1.7.4";
 
         // ---------------- Período ----------------
         public static readonly int[] PeriodOptions = { 7, 30, 90 };
@@ -105,6 +105,12 @@ namespace DiagBIG.Core
 
         /// <summary>Quanto do final do .err é lido.</summary>
         public const long ErrTailBytes = 10L * 1024 * 1024;
+
+        /// <summary>Tempo mínimo sem nenhum erro do banco (e depois da última subida) para dizer que o reparo parece ter funcionado. Curto de propósito (o N2 não pode esperar no cliente): a confirmação é o CHECK TABLE e o uso do sistema.</summary>
+        public static readonly System.TimeSpan DbQuietAfterRepair = System.TimeSpan.FromMinutes(5);
+
+        /// <summary>Tempo máximo da varredura do resto do .err (antes dos últimos MB), do mais recente para o mais antigo.</summary>
+        public static readonly System.TimeSpan ErrHistoryBudget = System.TimeSpan.FromSeconds(120);
 
         /// <summary>Linhas do .err que contenham algum destes textos (sem diferenciar maiúsculas) viram ocorrência.</summary>
         public static readonly string[] ErrPatterns =

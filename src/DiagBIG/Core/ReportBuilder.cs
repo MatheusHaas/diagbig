@@ -183,7 +183,9 @@ namespace DiagBIG.Core
                 {
                     sb.Append("leitura do .err cobre desde ").Append(Date(e.FirstDate)).Append(" (").Append(how).Append(')');
                     if (e.Truncated && e.FirstDate.Value > d.Since)
-                        sb.Append(Dash).Append("AVISO: a leitura não alcança o início do período");
+                        sb.Append(Dash).Append(e.HistoryScanned
+                            ? "AVISO: a contagem detalhada não alcança o início do período (tabelas e quedas: ver varredura do arquivo inteiro no bloco do banco)"
+                            : "AVISO: a leitura não alcança o início do período");
                 }
                 sb.Append(NL);
             }

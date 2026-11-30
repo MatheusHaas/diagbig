@@ -391,6 +391,40 @@ function Wmi-Limpar {
     Write-Host "Limpeza do teste do WMI concluida." -ForegroundColor Green
 }
 
+# 36 (1.7.4): InnoDB 10.4 cita a tabela entre crases (`banco`.`tabela`), como num cliente real. Deve cair em "so tabelas".
+function Err-Crases {
+    Linhas-Err @(
+      "3 [ERROR] InnoDB: Corruption of an index tree: table ``gerente``.``trigger_comunc_log_exec`` index ``PRIMARY``, father ptr page no 10813, child page no 1835",
+      "3 [ERROR] [FATAL] InnoDB: You should dump + drop + reimport the table to fix the corruption.",
+      "4 [ERROR] InnoDB: Index ``date_time`` of table ``gerente``.``edelivery_track`` is corrupted",
+      "5 [ERROR] InnoDB: Clustered record for sec rec not found index ``date_time`` of table ``gerente``.``edelivery_track``")
+}
+
+# 37 (1.7.4): .err de mais de 10 MB com erro ANTIGO no comeco (alem da janela lida em detalhe): a varredura deve achar as tabelas e as quedas.
+function Err-Grande {
+    $f = Achar-Err
+    if (-not $f) { Write-Host "NAO ACHEI o .err." -ForegroundColor Red; return }
+    Com-Servico {
+        $bak = $f + ".bak-diagbig"
+        if (-not (Test-Path $bak)) { Copy-Item $f $bak -Force; Write-Host "Copia de seguranca: $bak" }
+        $orig = [IO.File]::ReadAllBytes($bak)
+        $d = (Get-Date).AddDays(-12)
+        $t = $d.ToString("yyyy-MM-dd HH:mm:ss")
+        $enc = [Text.Encoding]::GetEncoding(1252)
+        $fs = New-Object IO.FileStream($f, [IO.FileMode]::Create, [IO.FileAccess]::Write)
+        $w = New-Object IO.StreamWriter($fs, $enc)
+        $w.WriteLine("$t 7 [ERROR] InnoDB: Clustered record for sec rec not found index ``tipo_rotina`` of table ``gerente``.``plugpharma_atividades``")
+        $w.WriteLine("$t 9 [Warning] InnoDB: A transaction id in a record of table ``gerente``.``estoque_comunic`` is newer than the system-wide maximum.")
+        $w.WriteLine($d.ToString("yyMMdd H:mm:ss") + " [ERROR] mysqld got exception 0xc0000005 ;")
+        $t2 = $d.AddHours(1).ToString("yyyy-MM-dd HH:mm:ss")
+        for ($i = 0; $i -lt 160000; $i++) { $w.WriteLine("$t2 0 [Note] InnoDB: linha de enchimento do simulador numero $i para passar de 10 MB") }
+        $w.Flush()
+        $fs.Write($orig, 0, $orig.Length)
+        $w.Close()
+        Write-Host ("Arquivo montado: " + [math]::Round((Get-Item $f).Length / 1MB, 1) + " MB (erro antigo no comeco, enchimento, .err original no fim)")
+    }
+}
+
 switch ($Cenario) {
  1 { Evento "disk" 7 "O dispositivo \Device\Harddisk0\DR0 tem um bloco invalido (bad block)." }
  2 { Evento "Ntfs" 55 "Corrupcao detectada na estrutura do sistema de arquivos, no volume ??." }
@@ -446,5 +480,7 @@ switch ($Cenario) {
  33 { Porta-Cliente3306 }
  34 { Porta-Cliente-Restaurar }
  35 { Reinicio-1074 }
+ 36 { Err-Crases }
+ 37 { Err-Grande }
  default { Write-Host "Cenario invalido." }
 }

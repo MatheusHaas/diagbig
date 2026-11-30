@@ -33,8 +33,10 @@ namespace DiagBIG.Core
             r.Add("Parar o serviço do MariaDB e, no my.ini [mysqld]: innodb_force_recovery=1 ou 2 (começar no 1; se não subir, 2; NUNCA 3 ou mais), port=3307 (o sistema do cliente não conecta; manutenção; se o cliente já usa a 3307 ou ela está ocupada, usar a próxima livre, ex.: 3308), innodb_doublewrite=ON (se estiver OFF, tirar a linha) e innodb_flush_log_at_trx_commit=1 (se estiver 2 ou 0). Anotar os valores de antes. Subir o serviço.");
             r.Add("Observar a subida: se o serviço sobe, opera alguns segundos e cai de novo (loop de subir e cair) com force 1 e 2, ou só sobe com force 3 ou mais, NÃO é só tabela: parar e acionar a EQUIPE TÉCNICA.");
             r.Add("Subiu: ler o .err recente E o novo que a subida gerou e listar as tabelas com \"corrupt\"/\"marked as crashed\"/reparo solicitado" + (tables != null && tables.Count > 0 ? " (já identificadas acima: " + tables.Count + ")" : "") + ". Se aparecer erro de página/ibdata1/redo log ou de memória, não é só tabela: EQUIPE TÉCNICA.");
-            r.Add("Ainda com force e na 3307, SÓ nas tabelas listadas: OPTIMIZE TABLE <tabela>; ou ALTER TABLE <tabela> ENGINE=InnoDB; (uma por vez; o force deixa o banco só para reparo). Conferir no .err que o erro não se repete.");
-            r.Add("Reparou: parar o serviço, TIRAR o innodb_force_recovery do my.ini, manter a porta 3307 e subir. Deixar alguns minutos observando o .err: se opera normal, siga; se cair ou entrar em loop, EQUIPE TÉCNICA (não insistir).");
+            r.Add("Ainda com force e na 3307, SÓ nas tabelas listadas: OPTIMIZE TABLE <tabela>; (uma por vez; o InnoDB recria a tabela e reconstrói todos os índices, o que resolve índice secundário corrompido; ALTER TABLE <tabela> ENGINE=InnoDB; faz o mesmo). Pode demorar em tabela grande. Se o serviço cair no meio, subir de novo com force e passar para o passo do dump.");
+            r.Add("Depois de cada OPTIMIZE: CHECK TABLE <tabela>; deve voltar OK. Conferir também no .err que o erro daquela tabela não se repete.");
+            r.Add("OPTIMIZE falhou, derrubou o serviço, ou o CHECK TABLE não deu OK (típico de índice PRIMARY quebrado, \"Corruption of an index tree\"): ainda com force 1 ou 2, guardar o SHOW CREATE TABLE <tabela>; tirar o dump só dessa tabela (mysqldump banco tabela), DROP TABLE, recriar e importar o dump. Se o dump não completar, e a tabela for de log/auditoria descartável, recriá-la vazia só com a aprovação do cliente; se não for descartável: EQUIPE TÉCNICA.");
+            r.Add("Reparou (CHECK TABLE OK em todas as tabelas listadas): parar o serviço, TIRAR o innodb_force_recovery do my.ini, manter a porta 3307 e subir. Deixar o .err sendo observado por algumas horas, não só minutos: se uma tabela voltar a dar erro, repetir o OPTIMIZE e o dump/DROP/reimport só nela; se cair em loop ou aparecerem outras tabelas em volta, EQUIPE TÉCNICA (não insistir).");
             r.Add("Operou normal sem force: voltar a porta para a original do cliente (em geral 3306), reiniciar o serviço e rodar, nesta ordem, bigupdate.exe (confere MD5 dos arquivos da base atualizador), acertaestrutura.exe (compara com campos.txt e ajusta tabelas) e acertasequenciador.exe (ajusta a sequência dos índices). Só com o banco SEM force e sem OPTIMIZE pendente.");
             r.Add("Qualquer passo que falhar, o banco não subir sem force ou a corrupção voltar: EQUIPE TÉCNICA (dump, reinstalação ou troca de servidor).");
             return r;
@@ -48,6 +50,8 @@ namespace DiagBIG.Core
         public static List<string> Build(ReportData d, List<string> n1 = null)
         {
             var plan = BuildCore(d, n1);
+            if (n1 != null && d.PostRepairNote != null) n1.Insert(0, d.PostRepairNote);
+            if (n1 != null && d.RepairHint != null) n1.Add(d.RepairHint);
             if (n1 != null && d.DisabledDbServices.Count > 0) n1.Add("ATENÇÃO " + DisabledServiceText(d.DisabledDbServices));
             if (d.WmiRepo == WmiRepoState.Inconsistente)
             {
@@ -86,7 +90,41 @@ namespace DiagBIG.Core
             dbDamaged = dbDamaged || d.Diagnosis.Any(i => i.Verdict != DiagVerdict.SemIndicio &&
                                                           (i.Area.StartsWith("TABELA") || i.Area.StartsWith("ARQUIVOS") || i.Area.StartsWith("MOTOR")));
 
+            // ---- "depois do reparo": erros que são anteriores a um reparo que deu certo não contam como problema atual ----
+            d.PostRepairNote = null;
+            var noteParts = new List<string>();
+            {
+                var dbTimes = dbAll.Where(o => o.Time.HasValue).Select(o => o.Time.Value).ToList();
+                DateTime? lastDbErr = dbTimes.Count > 0 ? (DateTime?)dbTimes.Max() : null;
+                bool dbRecovered = dbDamaged && disk.Count == 0 && badSectors == 0 && ntfs == 0 && !smartBad && d.DbServiceRunning == true && !Hypotheses.ForceRecoveryOn(d) && d.DbLastReady.HasValue && lastDbErr.HasValue &&
+                                   d.DbLastReady.Value > lastDbErr.Value && d.CollectedAt - lastDbErr.Value >= Config.DbQuietAfterRepair && d.CollectedAt - d.DbLastReady.Value >= Config.DbQuietAfterRepair;
+                if (dbRecovered)
+                {
+                    dbDamaged = false;
+                    noteParts.Add("o banco está no ar sem erro desde " + lastDbErr.Value.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " (subiu sem force às " +
+                                  d.DbLastReady.Value.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ", há " + (int)(d.CollectedAt - lastDbErr.Value).TotalMinutes + " min sem erro)");
+                }
+            }
             var repair = Occ(d, BlockTag.Repair).ToList();
+            // dism.log e CBS.log também recebem linhas de manutenção automática do Windows: atividade depois da última falha NÃO prova
+            // reparo bem-sucedido. Por isso o plano não zera as falhas; só avisa (informativo) para o N1 conferir antes de repetir.
+            d.RepairHint = null;
+            {
+                var failTimes = repair.Where(o => o.Time.HasValue).Select(o => o.Time.Value).ToList();
+                if (repair.Count > 0 && failTimes.Count > 0 && d.RepairLastDism.HasValue && d.RepairLastSfc.HasValue)
+                {
+                    DateTime lim = failTimes.Max().AddMinutes(5);
+                    if (d.RepairLastDism.Value > lim && d.RepairLastSfc.Value > lim)
+                        d.RepairHint = "OBS: o dism.log/CBS.log têm DISM até " + d.RepairLastDism.Value.ToString("dd/MM HH:mm", System.Globalization.CultureInfo.InvariantCulture) +
+                                       " e verificação do SFC até " + d.RepairLastSfc.Value.ToString("dd/MM HH:mm", System.Globalization.CultureInfo.InvariantCulture) +
+                                       ", depois da última falha (" + failTimes.Max().ToString("dd/MM HH:mm", System.Globalization.CultureInfo.InvariantCulture) +
+                                       "). Se o DISM /RestoreHealth e o sfc /scannow já foram executados com sucesso depois dela, não repetir: confirmar com quem atendeu o cliente.";
+                }
+            }
+            if (noteParts.Count > 0)
+                d.PostRepairNote = "TERMINAL SAUDÁVEL: sem erro de disco nos logs; " + string.Join("; ", noteParts.ToArray()) + ". Os erros listados abaixo são ANTERIORES a isso: não reinstalar. " +
+                                   "Confirmar agora: CHECK TABLE nas tabelas que deram erro e bigupdate, acertaestrutura e acertasequenciador sem erro. " +
+                                   "Depois de algumas horas de uso, rodar o DiagBIG de novo; se os erros voltarem, aí sim acionar a equipe técnica.";
             var repairCodes = repair.Select(o => o.SummaryKey).Distinct().ToList();
             bool repairFailed = repair.Count > 0;
             bool repairDiskCode = repair.Any(o => o.SummaryKey != null && o.SummaryKey.StartsWith(RepairLogAnalyzer.DismKey, StringComparison.Ordinal) &&
@@ -126,7 +164,7 @@ namespace DiagBIG.Core
                 powerLine = "ATENÇÃO ENERGIA: " + unexpected + " desligamento(s)/queda(s) de energia no período. Conferir o no-break e, no my.ini, innodb_doublewrite=ON e innodb_flush_log_at_trx_commit=1 (reiniciar o serviço do MariaDB depois de ajustar).";
             string clockLine = clockBad
                 ? "ATENÇÃO DATA/HORA: o Windows teve a data/hora alterada em mais de 1 dia " + clockEv.Count + "x" + clockWhen + ": provável bateria da placa-mãe (CR2032) fraca ou data errada na BIOS. Com a data errada o banco não sobe. Orientar o técnico da farmácia a conferir data/hora (Windows e BIOS) e, se voltar a errar, a trocar a bateria, ANTES de reparar o banco."
-                : "Orientar o técnico da farmácia a conferir também a data/hora do Windows e a bateria da placa-mãe (CR2032): com a data errada o banco não sobe.";
+                : null;
             var lowDrives = Hypotheses.LowSpaceDrives(d);
             bool lowSpace = lowDrives.Count > 0;
             string lowText = string.Join(" e ", lowDrives.ToArray());
@@ -182,7 +220,7 @@ namespace DiagBIG.Core
                     n1.Add("Motivo: dano além de tabelas (arquivos de sistema do banco, banco que não sobe ou erro de memória do banco), sem defeito de disco nos logs." +
                            (ramSuspect ? " HÁ SINAL DE RAM: testar a RAM antes." : ""));
                     if (powerLine != null) n1.Add(powerLine);
-                    n1.Add(clockLine);
+                    if (clockLine != null) n1.Add(clockLine);
                 }
                 else if (onlyN1)
                 {
@@ -205,7 +243,7 @@ namespace DiagBIG.Core
                     n1.Add("AÇÃO: Acione o técnico da farmácia para verificar a energia: no-break (nobreak), fonte, tomada e a bateria da placa-mãe (CR2032).");
                     n1.Add("Motivo: " + unexpected + " desligamento(s) inesperado(s) sem tela azul de driver nem erro de disco/banco nos logs.");
                     if (powerLine != null) n1.Add(powerLine);
-                    n1.Add(clockLine);
+                    if (clockLine != null) n1.Add(clockLine);
                 }
                 else
                 {
@@ -219,7 +257,7 @@ namespace DiagBIG.Core
                     n1.Add("Motivo: " + string.Join("; ", mot.ToArray()) + ".");
                     if (after.Length > 0) n1.Add(after);
                     if (powerLine != null) n1.Add(powerLine);
-                    n1.Add(clockLine);
+                    if (clockLine != null) n1.Add(clockLine);
                 }
             }
 
@@ -297,7 +335,7 @@ namespace DiagBIG.Core
                                   (sysItem == null || sysItem.Verdict != DiagVerdict.Provavel) && (motItem == null || motItem.Verdict != DiagVerdict.Provavel);
                 if (onlyTables && !ramSuspect)
                     plan.Add(step("TENTATIVA DO N2 ANTES DE REINSTALAR (só vale sem erro de disco e de RAM, como nos logs acima): o dano parece restrito a tabela(s). " +
-                                  "N2: subir o banco com innodb_force_recovery=1 ou 2 (no máximo 2), reparar ou recriar as tabelas com erro (OPTIMIZE, REPAIR TABLE ou DROP e recriar) e reparar o Windows com DISM + SFC. " +
+                                  "N2: subir o banco com innodb_force_recovery=1 ou 2 (no máximo 2), reparar as tabelas com erro (OPTIMIZE TABLE e depois CHECK TABLE; se não ficar OK, dump da tabela, DROP e reimport) e reparar o Windows com DISM + SFC. " +
                                   "Se não der certo, ou se precisar de force 3 ou mais: EQUIPE TÉCNICA (dump, reinstalação ou troca de servidor)."));
                 if (ramSuspect)
                     plan.Add(step("RAM primeiro: testar com MemTest86/MemTest86+ (pen drive, várias passadas, pente a pente) ou o botão Testar memória (mdsched) > Estendido. Reparar Windows ou banco com RAM defeituosa não adianta: volta a corromper."));

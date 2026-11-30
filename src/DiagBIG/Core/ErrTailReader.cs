@@ -10,6 +10,8 @@ namespace DiagBIG.Core
         public bool Truncated { get; set; }
         public long FileSize { get; set; }
         public long BytesRead { get; set; }
+        /// <summary>Posição no arquivo onde começa o texto lido (início de uma linha inteira).</summary>
+        public long StartOffset { get; set; }
         public string EncodingName { get; set; }
     }
 
@@ -20,12 +22,14 @@ namespace DiagBIG.Core
         {
             byte[] data;
             long size;
+            long tailStart;
             bool truncated;
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 size = fs.Length;
                 truncated = size > maxBytes;
                 long start = truncated ? size - maxBytes : 0;
+                tailStart = start;
                 fs.Seek(start, SeekOrigin.Begin);
                 data = new byte[size - start];
                 int off = 0;
@@ -52,7 +56,7 @@ namespace DiagBIG.Core
 
             string encName;
             string text = Decode(data, skip, data.Length - skip, out encName);
-            return new ErrReadResult { Text = text, Truncated = truncated, FileSize = size, BytesRead = data.Length, EncodingName = encName };
+            return new ErrReadResult { Text = text, Truncated = truncated, FileSize = size, BytesRead = data.Length, EncodingName = encName, StartOffset = tailStart + skip };
         }
 
         /// <summary>Tenta UTF-8 estrito; se tiver byte inválido, usa Windows-1252.</summary>
