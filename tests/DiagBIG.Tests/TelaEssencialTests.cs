@@ -18,7 +18,7 @@ namespace DiagBIG.Tests
             return b;
         }
 
-        static Occurrence BadBlock() => new Occurrence { Time = Now, Source = "disk", EventId = "7", GroupKey = "disk 7", SummaryKey = "disk 7", Message = @"bloco inválido \Device\Harddisk0\DR0" };
+        static Occurrence BadBlock() => new Occurrence { Time = Now, Level = "Erro", Source = "disk", EventId = "7", GroupKey = "disk 7", SummaryKey = "disk 7", Message = @"bloco inválido \Device\Harddisk0\DR0" };
         static Occurrence Power() => new Occurrence { Time = Now, Source = "Microsoft-Windows-Kernel-Power", EventId = "41", GroupKey = "Kernel-Power 41", SummaryKey = "Kernel-Power 41", Message = "queda de energia" };
         static Occurrence Clock() => new Occurrence { Time = Now, Source = "Microsoft-Windows-Kernel-General", EventId = "1", Message = "hora alterada" };
         static Occurrence Table() => new Occurrence { Time = Now, Message = "[ERROR] InnoDB: Table 'loja/movimento' is marked as crashed", SummaryKey = "marked as crashed" };

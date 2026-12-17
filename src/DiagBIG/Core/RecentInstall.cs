@@ -41,7 +41,7 @@ namespace DiagBIG.Core
                 ? " e o Windows foi instalado em " + Fmt(d.OsInstalled.Value) : "";
             return "BANCO NOVO JÁ CORROMPENDO: o datadir foi criado " + Ago(age.Value) + " (" + Fmt(d.DbDataCreated.Value) + ")" + os +
                    " e já há corrupção/queda. Se isso aconteceu logo depois de instalar limpo e restaurar o backup, o dump antigo e a instalação deixam de ser o suspeito: " +
-                   "a suspeita passa a ser DISCO, RAM ou controladora/cabo. Testar a RAM (MemTest86) e trocar o disco, ou restaurar em OUTRO disco/servidor, em vez de reinstalar de novo.";
+                   "a suspeita passa a ser DISCO, RAM ou controladora/cabo. Testar a RAM (MemTest86) e o disco (chkdsk /scan) antes de reinstalar de novo; trocar o disco/servidor só se houver erro/crítico de disco ou NTFS no período.";
         }
     }
 }

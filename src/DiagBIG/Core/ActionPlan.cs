@@ -6,15 +6,15 @@ namespace DiagBIG.Core
 {
     /// <summary>
     /// "O que fazer": passo a passo para o suporte. Duas rotas:
-    /// disco com defeito grave (setor ruim, NTFS corrompido, SMART, E/S repetida em volume) = trocar o disco/servidor, sem reinstalar no mesmo;
-    /// sem defeito grave de disco = tentar reparar o Windows (chkdsk, DISM, SFC) e só depois reinstalar.
+    /// troca do disco/servidor SÓ com evento Crítico/Erro de disk/Ntfs no período (<see cref="SwapFilter"/>; nenhum outro sinal decide a troca);
+    /// sem isso = tentar reparar o Windows (chkdsk, DISM, SFC) e só depois reinstalar.
     /// Indício dos logs, não prova.
     /// </summary>
     public static class ActionPlan
     {
         static IEnumerable<Occurrence> Occ(ReportData d, string tag)
         {
-            return d.Sections.SelectMany(s => s.Blocks).Where(b => b.Tag == tag && b.Verified).SelectMany(b => b.Occurrences);
+            return DbToday.Filter(d, tag, d.Sections.SelectMany(s => s.Blocks).Where(b => b.Tag == tag && b.Verified).SelectMany(b => b.Occurrences));
         }
 
         static bool Is(Occurrence o, string source, string id)
@@ -53,6 +53,8 @@ namespace DiagBIG.Core
             if (n1 != null && d.PostRepairNote != null) n1.Insert(0, d.PostRepairNote);
             if (n1 != null && d.RepairHint != null) n1.Add(d.RepairHint);
             if (n1 != null && d.DisabledDbServices.Count > 0) n1.Add("ATENÇÃO " + DisabledServiceText(d.DisabledDbServices));
+            string todayNote = DbToday.Note(d);
+            if (n1 != null && todayNote != null) n1.Add(todayNote);
             if (d.WmiRepo == WmiRepoState.Inconsistente)
             {
                 if (n1 != null) n1.Add(WmiRepo.N1Line());
@@ -65,14 +67,8 @@ namespace DiagBIG.Core
         {
             var plan = new List<string>();
             var disk = Occ(d, BlockTag.Disk).ToList();
-            var recentBad = Hypotheses.RecentBadSectors(d);
-            int badSectors = recentBad.Count;
-            int ntfs = disk.Count(o => Is(o, "Ntfs", "55") || Is(o, "Ntfs", "98"));
-            int retries = disk.Count(o => Is(o, "disk", "153"));
-            var oldDisk = Occ(d, BlockTag.DiskOld).ToList();
-            int oldBad = recentBad.Count(o => oldDisk.Contains(o));
-            int oldNtfs = oldDisk.Count(o => Is(o, "Ntfs", "55") || Is(o, "Ntfs", "98"));
-            bool smartBad = d.Summary.Any(s => s.Label == "SMART" && s.Status == CheckStatus.Atencao);
+            // Troca do disco/servidor: SÓ o filtro do SwapFilter (Crítico/Erro de disk/Ntfs no período). Nada abaixo altera isso.
+            var swapEv = SwapFilter.Events(d);
 
             var power = Occ(d, BlockTag.Power).ToList();
             int unexpected = PowerEvents.UnexpectedIncidents(power);
@@ -96,7 +92,7 @@ namespace DiagBIG.Core
             {
                 var dbTimes = dbAll.Where(o => o.Time.HasValue).Select(o => o.Time.Value).ToList();
                 DateTime? lastDbErr = dbTimes.Count > 0 ? (DateTime?)dbTimes.Max() : null;
-                bool dbRecovered = dbDamaged && disk.Count == 0 && badSectors == 0 && ntfs == 0 && !smartBad && d.DbServiceRunning == true && !Hypotheses.ForceRecoveryOn(d) && d.DbLastReady.HasValue && lastDbErr.HasValue &&
+                bool dbRecovered = dbDamaged && swapEv.Count == 0 && d.DbServiceRunning == true && !Hypotheses.ForceRecoveryOn(d) && d.DbLastReady.HasValue && lastDbErr.HasValue &&
                                    d.DbLastReady.Value > lastDbErr.Value && d.CollectedAt - lastDbErr.Value >= Config.DbQuietAfterRepair && d.CollectedAt - d.DbLastReady.Value >= Config.DbQuietAfterRepair;
                 if (dbRecovered)
                 {
@@ -122,22 +118,14 @@ namespace DiagBIG.Core
                 }
             }
             if (noteParts.Count > 0)
-                d.PostRepairNote = "TERMINAL SAUDÁVEL: sem erro de disco nos logs; " + string.Join("; ", noteParts.ToArray()) + ". Os erros listados abaixo são ANTERIORES a isso: não reinstalar. " +
+                d.PostRepairNote = "TERMINAL SAUDÁVEL: sem erro/crítico de disco ou NTFS no período; " + string.Join("; ", noteParts.ToArray()) + ". Os erros listados abaixo são ANTERIORES a isso: não reinstalar. " +
                                    "Confirmar agora: CHECK TABLE nas tabelas que deram erro e bigupdate, acertaestrutura e acertasequenciador sem erro. " +
                                    "Depois de algumas horas de uso, rodar o DiagBIG de novo; se os erros voltarem, aí sim acionar a equipe técnica.";
             var repairCodes = repair.Select(o => o.SummaryKey).Distinct().ToList();
             bool repairFailed = repair.Count > 0;
-            bool repairDiskCode = repair.Any(o => o.SummaryKey != null && o.SummaryKey.StartsWith(RepairLogAnalyzer.DismKey, StringComparison.Ordinal) &&
-                                                  RepairLogAnalyzer.IsDiskCode(o.SummaryKey.Substring(o.SummaryKey.LastIndexOf(' ') + 1)));
             bool dismFailed = repair.Any(o => o.SummaryKey != null && o.SummaryKey.StartsWith(RepairLogAnalyzer.DismKey, StringComparison.Ordinal));
 
-            // DISM "origem não encontrada" (0x800f081f e parentes) é falta de ISO/internet, não prova de disco.
-            bool repairNotSource = repairFailed && !RepairLogAnalyzer.OnlyNonDisk(repair);
-            string recentCause = RecentInstall.Cause(d, dbDamaged);
-            bool recentDamaged = recentCause != null;
-            int? dbAge = RecentInstall.DbAgeDays(d);
-            bool fatalDisk = badSectors > 0 || ntfs > 0 || smartBad || retries >= Config.DiskRetryThreshold ||
-                             repairDiskCode || (repairNotSource && disk.Count > 0) || (recentDamaged && disk.Count > 0);
+            bool fatalDisk = swapEv.Count > 0;
             var clockEv = Occ(d, BlockTag.Clock).ToList();
             bool clockBad = clockEv.Count > 0;
             DateTime? clockLast = clockEv.Where(o => o.Time.HasValue).Select(o => o.Time).OrderByDescending(t => t).FirstOrDefault();
@@ -187,18 +175,13 @@ namespace DiagBIG.Core
                          mI = d.Diagnosis.FirstOrDefault(i => i.Area.StartsWith("MOTOR"));
                 bool tabOnly = tI != null && tI.Verdict == DiagVerdict.Provavel &&
                                (sI == null || sI.Verdict != DiagVerdict.Provavel) && (mI == null || mI.Verdict != DiagVerdict.Provavel);
-                var why = new List<string>();
-                if (badSectors > 0) why.Add("setor defeituoso no disco (" + Hypotheses.BadSectorWhere(recentBad, d.SingleDiskModel) + ")");
-                if (ntfs > 0) why.Add("NTFS corrompido");
-                if (smartBad) why.Add("SMART em atenção");
-                if (retries >= Config.DiskRetryThreshold) why.Add("disco com E/S repetida");
-                if (repairDiskCode) why.Add("reparo do Windows falhou por disco");
-                if (recentDamaged && disk.Count > 0) why.Add("banco recém-instalado já corrompendo, com eventos de disco");
                 if (fatalDisk)
                 {
                     d.N1Kind = N1Case.TrocarDisco; d.N1Dest = "EQUIPE TÉCNICA";
                     n1.Add("AÇÃO: Acione a equipe técnica para TROCAR O SERVIDOR/DISCO e reinstalar. Não reinstalar neste disco.");
-                    n1.Add("Motivo: " + (why.Count > 0 ? string.Join("; ", why.ToArray()) : "erros de disco repetidos") + ".");
+                    var badEv = swapEv.Where(Hypotheses.IsBadSector).ToList();
+                    n1.Add("Motivo: " + swapEv.Count + " evento(s) Crítico/Erro de disco/NTFS no período no log Sistema: " + SwapFilter.Describe(swapEv) + "." +
+                           (badEv.Count > 0 ? " Setor defeituoso em " + Hypotheses.BadSectorWhere(badEv, d.SingleDiskModel) + "." : ""));
                 }
                 else if (dbDamaged && tabOnly && !ramSuspect)
                 {
@@ -261,16 +244,6 @@ namespace DiagBIG.Core
                 }
             }
 
-            // Evidência de disco em texto.
-            var ev = new List<string>();
-            if (badSectors > 0) ev.Add(badSectors + "x setor defeituoso (bad block)" + (oldBad > 0 ? ", " + oldBad + " antes do período (bad block não some sozinho)" : ""));
-            if (oldNtfs > 0) ev.Add(oldNtfs + "x NTFS corrompido ANTES do período (Ntfs 55/98; confirmar com chkdsk /scan se ainda há erro)");
-            if (ntfs > 0) ev.Add(ntfs + "x NTFS corrompido (Ntfs 55/98)");
-            if (smartBad) ev.Add("SMART em atenção");
-            if (retries >= Config.DiskRetryThreshold) ev.Add(retries + "x disk 153 (E/S repetida)");
-            if (recentDamaged && disk.Count > 0) ev.Add("banco instalado " + (dbAge.Value == 0 ? "hoje" : "há " + dbAge.Value + " dia(s)") + " já corrompendo, junto com " + disk.Count + " evento(s) de disco");
-            if (repairNotSource) ev.Add("DISM/SFC já falharam aqui (" + string.Join(", ", repairCodes.Select(c => c.Replace(RepairLogAnalyzer.DismKey + " ", "")).ToArray()) + ")");
-
             bool running = d.DbServiceRunning == true;
             bool forceRec = Hypotheses.ForceRecoveryOn(d);
             int n = 0;
@@ -301,7 +274,7 @@ namespace DiagBIG.Core
 
             if (fatalDisk)
             {
-                plan.Add("VEREDITO: DISCO COM DEFEITO GRAVE (" + string.Join("; ", ev.ToArray()) + "). NÃO reinstalar nem restaurar neste disco/servidor: TROCAR o disco (ou o servidor).");
+                plan.Add("VEREDITO: DISCO COM DEFEITO GRAVE (" + swapEv.Count + " evento(s) Crítico/Erro de disco/NTFS no período: " + SwapFilter.Describe(swapEv) + "). NÃO reinstalar nem restaurar neste disco/servidor: TROCAR o disco (ou o servidor).");
                 plan.Add(step(save));
                 plan.Add(step("NÃO rodar chkdsk /r, DISM nem SFC neste disco antes da cópia: forçam leitura e escrita num disco que está morrendo. SMART OK não descarta o disco; o setor ruim pode já ter sido remapeado."));
                 plan.Add(step("Trocar o disco por um novo (SSD/HD de marca; no servidor, de preferência 2 discos em espelho/RAID 1 e cópia automática para fora do servidor) ou migrar para outro servidor."));
@@ -327,7 +300,7 @@ namespace DiagBIG.Core
                         plan.Add(step("Energia: " + unexpected + " desligamento(s) inesperado(s). Usar no-break (nobreak) com bateria boa no servidor; queda de energia corrompe banco."));
                     return plan;
                 }
-                plan.Add("VEREDITO: sem defeito grave de disco nos logs. Dá para tentar reparar antes de reinstalar, nesta ordem (parar quando o problema sumir).");
+                plan.Add("VEREDITO: sem erro/crítico de disco ou NTFS no período (não é caso de trocar o servidor/disco). Dá para tentar reparar antes de reinstalar, nesta ordem (parar quando o problema sumir).");
                 plan.Add(step(save));
                 DiagItem tabItem = d.Diagnosis.FirstOrDefault(i => i.Area.StartsWith("TABELA")), sysItem = d.Diagnosis.FirstOrDefault(i => i.Area.StartsWith("ARQUIVOS")),
                          motItem = d.Diagnosis.FirstOrDefault(i => i.Area.StartsWith("MOTOR"));

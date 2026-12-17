@@ -12,7 +12,7 @@ namespace DiagBIG.Tests
 
         static Occurrence Ev(string src, int id, string msg, string key = null) => new Occurrence
         {
-            Time = T, Source = src, EventId = id.ToString(), Message = msg, SummaryKey = key ?? (src + " " + id),
+            Time = T, Source = src, EventId = id.ToString(), Level = (id == 153 || id == 51 || id == 52 || id == 129) ? "Aviso" : "Erro", Message = msg, SummaryKey = key ?? (src + " " + id),
         };
 
         static ReportBlock Block(string tag, bool events, params Occurrence[] occ)
@@ -24,7 +24,7 @@ namespace DiagBIG.Tests
 
         static ReportData Data(params ReportBlock[] blocks)
         {
-            var d = new ReportData();
+            var d = new ReportData { CollectedAt = T.AddHours(1) };
             var s = new ReportSection { Title = "x" };
             s.Blocks.AddRange(blocks);
             d.Sections.Add(s);
@@ -337,7 +337,7 @@ namespace DiagBIG.Tests
             var d = Data(Block(BlockTag.Power, true, Kp41(0x1A)),
                          Block(BlockTag.Db, false, DbLine("InnoDB: Database page corruption", "corruption")));
             var plan = ActionPlan.Build(d);
-            Assert.StartsWith("VEREDITO: sem defeito grave de disco", plan[0]);
+            Assert.StartsWith("VEREDITO: sem erro/crítico de disco ou NTFS no período", plan[0]);
             int chk = plan.FindIndex(x => x.Contains("chkdsk /scan em C:"));
             int dism = plan.FindIndex(x => x.Contains("DISM /Online /Cleanup-Image /RestoreHealth"));
             int reinst = plan.FindIndex(x => x.Contains("reinstalar o Windows"));

@@ -27,7 +27,7 @@ namespace DiagBIG.Tests
 
         static Occurrence BadBlock(DateTime t) => new Occurrence
         {
-            Time = t, Source = "disk", EventId = "7", GroupKey = "disk 7", SummaryKey = "disk 7",
+            Time = t, Level = "Erro", Source = "disk", EventId = "7", GroupKey = "disk 7", SummaryKey = "disk 7",
             Message = @"O dispositivo \Device\Harddisk0\DR0 tem um bloco inválido."
         };
 
@@ -46,12 +46,21 @@ namespace DiagBIG.Tests
         }
 
         [Fact]
-        public void BadBlockRecente_TrocaDisco_ComIdDoDisco()
+        public void BadBlockNoPeriodo_TrocaDisco_ComIdDoDisco()
         {
             var n1 = new System.Collections.Generic.List<string>();
-            ActionPlan.Build(Data(Block(BlockTag.DiskOld, BadBlock(Now.AddDays(-40)))), n1);
+            ActionPlan.Build(Data(Block(BlockTag.Disk, BadBlock(Now.AddDays(-2)))), n1);
             Assert.Contains("TROCAR O SERVIDOR/DISCO", n1[0]);
             Assert.Contains(@"\Device\Harddisk0\DR0", n1[1]);
+        }
+
+        [Fact]
+        public void BadBlockAntesDoPeriodo_NaoDecideTroca()
+        {
+            // 1.7.5: o histórico antes do período é só consulta.
+            var n1 = new System.Collections.Generic.List<string>();
+            ActionPlan.Build(Data(Block(BlockTag.DiskOld, BadBlock(Now.AddDays(-40)))), n1);
+            Assert.DoesNotContain(n1, x => x.Contains("TROCAR O SERVIDOR/DISCO"));
         }
 
         [Fact]

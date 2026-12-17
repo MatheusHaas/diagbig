@@ -10,11 +10,11 @@ namespace DiagBIG.Tests
         static readonly DateTime T = new DateTime(2026, 11, 12, 7, 4, 0);
 
         static Occurrence Err(string msg) => new Occurrence { Time = T, Source = ".err", Message = msg, SummaryKey = msg };
-        static Occurrence Ev(string src, int id, string msg) => new Occurrence { Time = T, Source = src, EventId = id.ToString(), Message = msg, SummaryKey = src + " " + id };
+        static Occurrence Ev(string src, int id, string msg) => new Occurrence { Time = T, Source = src, EventId = id.ToString(), Level = (id == 153 || id == 51 || id == 52 || id == 129) ? "Aviso" : "Erro", Message = msg, SummaryKey = src + " " + id };
 
         static ReportData Data(params ReportBlock[] blocks)
         {
-            var d = new ReportData();
+            var d = new ReportData { CollectedAt = T.AddHours(1) };
             var s = new ReportSection { Title = "x" };
             s.Blocks.AddRange(blocks);
             d.Sections.Add(s);
@@ -122,10 +122,30 @@ namespace DiagBIG.Tests
         {
             string path = System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "amostras", "mariadb104_corrupcao.err");
             var an = ErrLogAnalyzer.Analyze(System.IO.File.ReadAllText(path), new DateTime(2026, 1, 1));
+            // 1.7.5: só as linhas do dia da execução decidem.
             var d = Data(Block(BlockTag.Db, false, an.Occurrences.ToArray()));
+            d.CollectedAt = new DateTime(2026, 11, 5, 18, 0, 0);
             var tab = Item(d, "TABELA");
             Assert.Contains("loja.clientes", tab.Evidence + Item(d, "ARQUIVOS").Evidence);
+            d.CollectedAt = new DateTime(2026, 11, 7, 18, 0, 0);
             Assert.Equal(DiagVerdict.Provavel, Item(d, "ESPAÇO").Verdict);
+        }
+
+        [Fact]
+        public void Sample_Mariadb104_ErrosDeDiasAnteriores_NaoDecidem()
+        {
+            string path = System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "amostras", "mariadb104_corrupcao.err");
+            var an = ErrLogAnalyzer.Analyze(System.IO.File.ReadAllText(path), new DateTime(2026, 1, 1));
+            var d = Data(Block(BlockTag.Db, false, an.Occurrences.ToArray()));
+            d.CollectedAt = new DateTime(2026, 11, 9, 18, 30, 0);   // no dia 09/11 o .err só tem um aviso
+            Assert.DoesNotContain(Diagnosis.Analyze(d), i => i.Verdict != DiagVerdict.SemIndicio &&
+                                  (i.Area.StartsWith("TABELA") || i.Area.StartsWith("ARQUIVOS") || i.Area.StartsWith("MOTOR")));
+            var n1 = new System.Collections.Generic.List<string>();
+            d.Diagnosis.AddRange(Diagnosis.Analyze(d));
+            ActionPlan.Build(d, n1);
+            Assert.NotEqual(N1Case.Reinstalar, d.N1Kind);
+            Assert.NotEqual(N1Case.Tabelas, d.N1Kind);
+            Assert.Contains(n1, x => x.StartsWith("BANCO: só as linhas do .err ativo"));
         }
 
         [Fact]

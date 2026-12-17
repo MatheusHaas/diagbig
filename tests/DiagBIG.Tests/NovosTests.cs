@@ -12,7 +12,7 @@ namespace DiagBIG.Tests
 
         static Occurrence Ev(string src, int id, string msg, string key = null) => new Occurrence
         {
-            Time = T, Source = src, EventId = id.ToString(), Message = msg, SummaryKey = key ?? (src + " " + id),
+            Time = T, Source = src, EventId = id.ToString(), Level = (id == 153 || id == 51 || id == 52 || id == 129) ? "Aviso" : "Erro", Message = msg, SummaryKey = key ?? (src + " " + id),
         };
 
         static ReportBlock Block(string tag, bool events, params Occurrence[] occ)
@@ -49,13 +49,13 @@ namespace DiagBIG.Tests
         }
 
         [Fact]
-        public void BancoNovoJaCorrompendoComEventoDeDisco_MandaTrocarDisco()
+        public void BancoNovoJaCorrompendoComAvisoDeDisco_NaoTrocaServidor()
         {
+            // 1.7.5: banco recém-instalado + aviso disk 153 só informa; a troca é só por Crítico/Erro de disk/Ntfs no período.
             var d = Caso(true);
             var plan = ActionPlan.Build(d);
-            Assert.StartsWith("VEREDITO: DISCO COM DEFEITO GRAVE", plan[0]);
-            Assert.Contains("banco instalado hoje", plan[0]);
-            Assert.Contains(Hypotheses.Analyze(d), x => x.StartsWith("BANCO NOVO JÁ CORROMPENDO"));
+            Assert.DoesNotContain("DISCO COM DEFEITO GRAVE", plan[0]);
+            Assert.Contains(Hypotheses.Analyze(d), x => x.StartsWith("BANCO NOVO JÁ CORROMPENDO") && !x.Contains("Testar a RAM (MemTest86) e trocar o disco"));
         }
 
         [Fact]

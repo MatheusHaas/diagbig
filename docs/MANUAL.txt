@@ -146,8 +146,8 @@ ONDE ESTÁ O PROBLEMA
 REPARO DO WINDOWS (DISM/SFC JÁ EXECUTADOS)
   Na seção DISCO / NTFS. Lê o dism.log e o CBS.log e lista as falhas de quem já
   rodou DISM /RestoreHealth ou sfc /scannow (ex.: 0x800f0915, "SFC não reparou").
-  Falha de reparo com código de disco (CRC, erro de E/S) ou junto com evento de disco
-  = trocar o disco. DISM que só diz "origem não encontrada" (0x800f081f, 0x800f0915...)
+  Falha de reparo, mesmo com código de disco (CRC, erro de E/S), NÃO decide a troca
+  do disco (1.7.5): só o filtro de Crítico/Erro de disk/Ntfs decide. DISM que só diz "origem não encontrada" (0x800f081f, 0x800f0915...)
   ou "parâmetro incorreto" (0x80070057, comando digitado errado) NÃO prova defeito de
   disco: tentar DISM com /Source de um ISO da mesma versão e, se falhar, reinstalar.
 
@@ -161,7 +161,7 @@ BANCO RECÉM-INSTALADO JÁ CORROMPENDO
   Na seção do banco, "Banco criado em" mostra a data do ibdata1 e da instalação do
   Windows. Se o banco tem menos de 7 dias e já corrompe ou cai, a causa "BANCO NOVO JÁ
   CORROMPENDO" diz que o dump antigo deixou de ser o suspeito: suspeitar de disco, RAM
-  ou controladora/cabo. Junto com evento de disco, o veredito passa a trocar o disco.
+  ou controladora/cabo. Isso sozinho não manda trocar o disco (1.7.5): testar RAM e disco.
 
 BOTÃO VERIFICAR DISCO (chkdsk /scan)
   Roda chkdsk /scan em cada disco fixo (só leitura, não corrige nada), mostra o
@@ -175,13 +175,13 @@ UNIDADE E HISTÓRICO DE DISCO
   caso o relatório diz isso e, se o PC tem um só disco físico, que o evento é dele.
   Bloco "HISTÓRICO DE DISCO/NTFS ANTES DO PERÍODO": erros de disco/NTFS mais antigos que
   o período escolhido, enquanto o log do Windows ainda os guarda (linha DISCO (HISTÓRICO)
-  no RESUMO). Bad block antigo conta para o veredito de trocar o disco; NTFS 55 antigo
+  no RESUMO). Só para consulta: não decide a troca do disco (1.7.5); NTFS 55 antigo
   pede chkdsk /scan.
 
 BAD BLOCK, RELÓGIO E MY.INI NO "PARA O N1" (1.6.6)
-  - Bad block (disk 7) só manda TROCAR O DISCO se for dos últimos 3 meses; mais antigo
-    fica no histórico e só informa (banco reinstalado e dados extraídos sem erro = acompanhar
-    com SMART e chkdsk /scan). O Motivo mostra o ID do disco (\Device\Harddisk0\DR0).
+  - Bad block (disk 7) manda TROCAR O DISCO quando está no período (1.7.5: é Erro de disk);
+    antes do período fica no histórico e só informa (acompanhar com SMART e chkdsk /scan).
+    O Motivo mostra o ID do disco (\Device\Harddisk0\DR0).
   - RELÓGIO: o relatório lê as mudanças de hora do Windows maiores que 1 dia (Kernel-General 1).
     Detectando, o N1 manda ORIENTAR O TÉCNICO DA FARMÁCIA (não é trabalho do N1/N2): bateria da placa-mãe (CR2032) fraca ou data errada na BIOS; com a
     data errada o banco não sobe. Sem detecção, os casos de reparo simples/reinstalar mandam só conferir.
@@ -196,12 +196,34 @@ BOTÃO TESTAR MEMÓRIA (mdsched)
   MEMÓRIA RAM E HARDWARE a linha "Último teste de memória do Windows" mostra a data
   e se achou erro (padrão curto não descarta pente ruim; MemTest86 é mais forte).
 
+TROCA DO SERVIDOR/DISCO: O ÚNICO FILTRO (1.7.5)
+  O caso "TROCAR O SERVIDOR/DISCO e reinstalar" é decidido SÓ por este filtro, o mesmo
+  de um modo de exibição personalizado do Visualizador de Eventos:
+    - Log: Sistema, no período escolhido (7/30/90 dias).
+    - Fontes: disk (ou Disk), Ntfs (Microsoft-Windows-Ntfs), Ntfs (Ntfs),
+      NtfsLog_<código> (o código muda de um Windows para outro) e Ntfs-UBPM.
+    - Nível: CRÍTICO e ERRO. Aviso e Informação não contam.
+  Um evento que passe no filtro basta. NADA MAIS decide a troca: SMART, DISM/SFC
+  com falha, banco recém-instalado, avisos disk 153/51/52 e reset 129, erros de
+  outras fontes (volmgr, storahci, iaStor, controladoras RAID), RAM e o histórico de
+  disco antes do período continuam no relatório só como informação.
+
+.err SÓ DE HOJE (1.7.5)
+  O que decide os casos do banco (só tabelas, reinstalar, terminal saudável, ONDE
+  ESTÁ O PROBLEMA e CAUSAS PROVÁVEIS) é só o que aconteceu NO DIA da execução do
+  DiagBIG: as linhas do .err ativo (o arquivo que o banco está gravando; os outros
+  .err da pasta não são lidos) e os eventos do banco no Windows com a data de hoje.
+  Linha sem data não decide. Erros de dias anteriores continuam no bloco do banco
+  para consulta e o PARA O N1 avisa quantos ficaram de fora ("BANCO: só as linhas do
+  .err ativo ... de HOJE"). Num PC saudável, erro antigo no .err não manda mais
+  reinstalar nem acionar o N2.
+
 O QUE FAZER (PASSO A PASSO)
   Vem depois de ONDE ESTÁ O PROBLEMA. Duas rotas:
-  - Disco com defeito grave (setor defeituoso, NTFS 55/98, SMART em atenção ou
-    muito disk 153): TROCAR o disco/servidor. Não reinstalar nem restaurar no
+  - Disco com defeito grave (Crítico/Erro de disk/Ntfs no período, veja o filtro
+    acima): TROCAR o disco/servidor. Não reinstalar nem restaurar no
     mesmo disco; copiar os dados antes e não rodar chkdsk /r, DISM ou SFC nele.
-  - Sem defeito grave de disco: salvar os dados, testar a RAM se houver indício,
+  - Sem isso: salvar os dados, testar a RAM se houver indício,
     chkdsk /scan, DISM /Online /Cleanup-Image /RestoreHealth, sfc /scannow,
     e só então reinstalar Windows e MariaDB e restaurar o dump. Se voltar a cair,
     é hardware. DISM e SFC reparam só arquivos do Windows, não o NTFS nem o banco.
@@ -280,7 +302,7 @@ Ao abrir, a tela mostra só o necessário para decidir e repassar: QUEM ACIONAR,
 PARA O N1, identificação (PC, IP, Windows), sistema operacional, unidades e um
 bloco curto do caso. Os 8 casos:
   1. Nada encontrado ............ sem encaminhamento.
-  2. Só tabelas danificadas ..... N2 SISTEMA, sem dump e sem reinstalar:
+  2. Só tabelas danificadas (no .err de hoje) ... N2 SISTEMA, sem dump e sem reinstalar:
      confirmar no .err (só tabela, sem erro de página/ibdata1/redo log) e
      chkdsk /scan; my.ini com innodb_force_recovery=1 ou 2 (nunca 3+), porta
      3307 (se o cliente já usa a 3307 ou ela está ocupada, a próxima livre,
@@ -308,10 +330,11 @@ serviços que dependiam do WMI. A pasta antiga fica no disco. Usar fora do
 movimento, em balcões, caixas e terminais (servidor só combinando); programas
 de terceiros podem perder registros WMI próprios. Depois, rodar de novo
 bigupdate, acertaestrutura e acertasequenciador.
-  3. Disco com defeito .......... EQUIPE TÉCNICA: trocar disco/servidor. Mostra
-     o disco com erro e os reinícios/desligamentos.
+  3. Disco com defeito .......... EQUIPE TÉCNICA: trocar disco/servidor. Só com
+     evento Crítico/Erro de disk/Ntfs no período (veja TROCA DO SERVIDOR/DISCO).
+     Mostra o disco com erro e os reinícios/desligamentos.
   4. Banco danificado além de tabelas, sem disco ruim ... EQUIPE TÉCNICA:
-     reinstalar no mesmo terminal.
+     reinstalar no mesmo terminal. Só com erro do banco de HOJE (veja .err SÓ DE HOJE).
   5. Reparo do Windows (tela azul de driver, DISM, eventos sem dano no banco)
      ........................... N1, N2 e EQUIPE TÉCNICA: o N1 coleta e aciona;
      o N2 SISTEMA faz DISM e SFC; a EQUIPE TÉCNICA entra se o N2 não resolver

@@ -113,7 +113,7 @@ namespace DiagBIG.Windows
             diskOld.Tag = BlockTag.DiskOld;
             foreach (Occurrence o in diskOld.Occurrences) DiskTarget.Annotate(o, volumeLetters, singleDisk, diskMap);
             diskOld.Info.Insert(0, "Erros e críticos de disco/NTFS (inclui bad block, disk 7, Ntfs 55) de antes de " + d.Since.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture) +
-                                   ", enquanto o log do Windows ainda os guarda. Não entram na contagem do período, mas bad block e NTFS corrompido antigos contam para o veredito.");
+                                   ", enquanto o log do Windows ainda os guarda. Só para consulta: não entram na contagem do período nem decidem a troca do disco/servidor.");
             if (diskOld.Occurrences.Count > 0) diskSection.Blocks.Add(diskOld);
             else if (!diskOld.Verified) diskSection.Blocks.Add(diskOld);
             if (diskOld.Occurrences.Count > 0)
@@ -397,9 +397,9 @@ namespace DiagBIG.Windows
                 if (notes.Count > 0)
                     b.SummaryNote = string.Join("; ", (b.SummaryNote != null ? new[] { b.SummaryNote } : new string[0]).Concat(notes).ToArray());
                 b.Occurrences.AddRange(an.Occurrences);
-                int startupFails = Hypotheses.StartupFailures(an.Occurrences, null);
+                int startupFails = Hypotheses.StartupFailures(an.Occurrences.Where(o => DbToday.IsToday(d, o)), null);
                 if (startupFails > 0)
-                    b.SummaryNote = string.Join("; ", (b.SummaryNote != null ? new[] { b.SummaryNote } : new string[0]).Concat(new[] { "BANCO NÃO SOBE (InnoDB aborta na inicialização, " + startupFails + "x)" }).ToArray());
+                    b.SummaryNote = string.Join("; ", (b.SummaryNote != null ? new[] { b.SummaryNote } : new string[0]).Concat(new[] { "BANCO NÃO SOBE HOJE (InnoDB aborta na inicialização, " + startupFails + "x)" }).ToArray());
             }
             catch (Exception ex)
             {

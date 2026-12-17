@@ -91,7 +91,7 @@ namespace DiagBIG.Core
 
         static List<Occurrence> Occ(ReportData d, string tag)
         {
-            return Blocks(d, tag).SelectMany(b => b.Occurrences).ToList();
+            return DbToday.Filter(d, tag, Blocks(d, tag).SelectMany(b => b.Occurrences)).ToList();
         }
 
         /// <summary>Uma tabela por linha ("\n" vira quebra de linha no relatório).</summary>
@@ -252,13 +252,19 @@ namespace DiagBIG.Core
                     ramParts.Add("RAM/plataforma (" + string.Join("; ", r.ToArray()) + ")");
                     ramActs.Add("testar a RAM (MemTest86, pente a pente) antes de restaurar o banco; se confirmar, trocar o pente");
                 }
-                if (badSectors > 0 || smartBad)
+                var swapEv = SwapFilter.Events(d);
+                if (swapEv.Count > 0)
+                {
+                    diskParts.Add("disco com defeito (" + swapEv.Count + " Crítico/Erro de disco/NTFS no período: " + SwapFilter.Describe(swapEv) + ")" + (smartBad ? "; SMART em atenção" : ""));
+                    diskActs.Add("backup agora e trocar o disco/servidor");
+                }
+                else if (badSectors > 0 || smartBad)
                 {
                     var r = new List<string>();
-                    if (badSectors > 0) r.Add(badSectors + " bad block");
+                    if (badSectors > 0) r.Add(badSectors + " bad block antes do período");
                     if (smartBad) r.Add("SMART em atenção");
-                    diskParts.Add("disco com defeito (" + string.Join("; ", r.ToArray()) + ")");
-                    diskActs.Add("backup agora e trocar o disco/servidor");
+                    diskParts.Add("sinal de disco sem erro/crítico no período (" + string.Join("; ", r.ToArray()) + ")");
+                    diskActs.Add("backup e acompanhar (chkdsk /scan e ferramenta do fabricante); não é caso de trocar o disco/servidor sem erro/crítico de disco ou NTFS no período");
                 }
                 else if (disk.Count > 0 || ntfs55 > 0) { diskParts.Add(disk.Count + " evento(s) de disco/NTFS" + (ntfs55 > 0 ? " (inclui NTFS 55)" : "")); diskActs.Add("backup, chkdsk /scan e ferramenta do fabricante; se voltar, suspeitar de disco, cabo ou controladora"); }
                 // Disco com evidência forte vem antes da RAM, salvo prova direta de RAM (WHEA ou teste do Windows falhou).
@@ -267,10 +273,10 @@ namespace DiagBIG.Core
                 else { parts.AddRange(ramParts); acts.AddRange(ramActs); parts.AddRange(diskParts); acts.AddRange(diskActs); }
                 if (powerLoss > 0) { parts.Add(powerLoss + " queda(s) de energia"); acts.Add("verificar energia/no-break/fonte"); }
                 int? dbAge = RecentInstall.DbAgeDays(d);
-                if (dbAge.HasValue && dbDamage) { parts.Add("banco instalado " + (dbAge.Value == 0 ? "hoje" : "há " + dbAge.Value + " dia(s)") + " e já corrompendo (datadir novo: não é o dump antigo)"); acts.Add("testar a RAM e trocar o disco ou restaurar em outro disco/servidor"); }
+                if (dbAge.HasValue && dbDamage) { parts.Add("banco instalado " + (dbAge.Value == 0 ? "hoje" : "há " + dbAge.Value + " dia(s)") + " e já corrompendo (datadir novo: não é o dump antigo)"); acts.Add("testar a RAM (MemTest86) e o disco (chkdsk /scan) antes de restaurar de novo"); }
                 if (parts.Count > 0)
                 {
-                    it.Verdict = (bsodRam > 0 || memTest > 0 || badSectors > 0 || smartBad || (dbAge.HasValue && dbDamage && (disk.Count > 0 || ntfs55 > 0))) ? DiagVerdict.Provavel : DiagVerdict.Possivel;
+                    it.Verdict = (bsodRam > 0 || memTest > 0 || swapEv.Count > 0) ? DiagVerdict.Provavel : DiagVerdict.Possivel;
                     it.Evidence = string.Join("; ", parts.ToArray()) + ".";
                     it.Action = Sentences(acts) + " Hardware com defeito corrompe o banco de novo mesmo depois de reinstalar ou restaurar.";
                 }

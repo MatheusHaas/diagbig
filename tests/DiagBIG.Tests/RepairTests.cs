@@ -72,7 +72,7 @@ namespace DiagBIG.Tests
         static ReportBlock DiskBlock()
         {
             var b = new ReportBlock { Tag = BlockTag.Disk, IsEvents = true };
-            b.Occurrences.Add(new Occurrence { Time = DateTime.Now, Source = "disk", EventId = "153", Message = "E/S repetida", GroupKey = "disk 153", SummaryKey = "disk 153" });
+            b.Occurrences.Add(new Occurrence { Time = DateTime.Now, Level = "Aviso", Source = "disk", EventId = "153", Message = "E/S repetida", GroupKey = "disk 153", SummaryKey = "disk 153" });
             return b;
         }
 
@@ -82,19 +82,19 @@ namespace DiagBIG.Tests
             // 0x800f0915 = faltou a origem do reparo (ISO/internet): não prova defeito de disco.
             var d = Data(RepairBlock(Dism), DiskBlock());
             var plan = ActionPlan.Build(d);
-            Assert.StartsWith("VEREDITO: sem defeito grave de disco", plan[0]);
+            Assert.StartsWith("VEREDITO: sem erro/crítico de disco ou NTFS no período", plan[0]);
             Assert.DoesNotContain(Hypotheses.Analyze(d), x => x.StartsWith("DISM/SFC já falharam") && x.Contains("trocar o disco"));
         }
 
         [Fact]
-        public void DismDiskLikeFailure_WithDiskEvents_MeansReplaceDisk()
+        public void DismFalhou_ComAvisoDeDisco_NaoTrocaServidor()
         {
+            // 1.7.5: só Crítico/Erro de disk/Ntfs no período decide a troca. DISM falho + aviso disk 153 não decide.
             string log = "2026-11-16 11:41:10, Error                 DISM   DISM Package Manager: PID=1 failed (hr:0x80070002)\r\n";
             var d = Data(RepairBlock(log), DiskBlock());
             var plan = ActionPlan.Build(d);
-            Assert.StartsWith("VEREDITO: DISCO COM DEFEITO GRAVE", plan[0]);
-            Assert.Contains("DISM/SFC já falharam aqui", plan[0]);
-            Assert.Contains(Hypotheses.Analyze(d), x => x.StartsWith("DISM/SFC já falharam") && x.Contains("trocar o disco"));
+            Assert.StartsWith("VEREDITO: sem erro/crítico de disco ou NTFS no período", plan[0]);
+            Assert.DoesNotContain(Hypotheses.Analyze(d), x => x.StartsWith("DISM/SFC já falharam") && x.Contains("trocar o disco"));
         }
 
         [Fact]
@@ -102,16 +102,16 @@ namespace DiagBIG.Tests
         {
             var d = Data(RepairBlock(Dism));
             var plan = ActionPlan.Build(d);
-            Assert.StartsWith("VEREDITO: sem defeito grave de disco", plan[0]);
+            Assert.StartsWith("VEREDITO: sem erro/crítico de disco ou NTFS no período", plan[0]);
             Assert.Contains(plan, x => x.Contains("/Source:wim:") && x.Contains("/LimitAccess") && x.Contains("reinstalar o Windows limpo"));
         }
 
         [Fact]
-        public void DismDiskCode_IsFatalEvenWithoutDiskEvents()
+        public void DismCodigoDeDisco_SozinhoNaoTrocaServidor()
         {
             string log = "2026-11-16 11:41:10, Error                 DISM   DISM Package Manager: PID=1 failed (hr:0x80070570)\r\n";
             var plan = ActionPlan.Build(Data(RepairBlock(log)));
-            Assert.StartsWith("VEREDITO: DISCO COM DEFEITO GRAVE", plan[0]);
+            Assert.DoesNotContain("DISCO COM DEFEITO GRAVE", plan[0]);
         }
 
         [Fact]

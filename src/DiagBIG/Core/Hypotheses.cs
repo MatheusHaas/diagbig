@@ -78,7 +78,7 @@ namespace DiagBIG.Core
 
         static IEnumerable<Occurrence> Occ(ReportData d, string tag)
         {
-            return Blocks(d, tag).SelectMany(b => b.Occurrences);
+            return DbToday.Filter(d, tag, Blocks(d, tag).SelectMany(b => b.Occurrences));
         }
 
         /// <summary>Bad block dos últimos Config.BadBlockRecentDays dias (período + histórico). Mais antigo só informa.</summary>
@@ -211,8 +211,11 @@ namespace DiagBIG.Core
             int diskRetries = Occ(d, BlockTag.Disk).Count(o => string.Equals(Grouping.ShortSource(o.Source), "disk", StringComparison.OrdinalIgnoreCase) && o.EventId == "153");
             var recentBad = RecentBadSectors(d);
             int badSectors = recentBad.Count;
+            bool swap = SwapFilter.Applies(d);
             if (badSectors > 0)
-                diskR.Add("Disco com setor defeituoso (bad block, " + badSectors + " ocorrência(s) nos últimos " + Config.BadBlockRecentDays / 30 + " meses; " + BadSectorWhere(recentBad, d.SingleDiskModel) + "): acionar o técnico e/ou efetuar a troca do disco/servidor. " +
+                diskR.Add("Disco com setor defeituoso (bad block, " + badSectors + " ocorrência(s) nos últimos " + Config.BadBlockRecentDays / 30 + " meses; " + BadSectorWhere(recentBad, d.SingleDiskModel) + "): " +
+                           (swap ? "acionar o técnico e/ou efetuar a troca do disco/servidor. "
+                                 : "sem erro/crítico de disco ou NTFS no período, por isso NÃO é caso de troca agora: acompanhar (chkdsk /scan) e ver se volta. ") +
                            "Fazer backup agora. " + (smartBad ? "" : "O SMART não acusou falha, mas SMART OK não descarta o disco: o setor ruim pode já ter sido remapeado ou o disco estar atrás de RAID. ") +
                            "chkdsk /r não conserta disco que está morrendo.");
             int ntfsCorrupt = Occ(d, BlockTag.Disk).Count(o => string.Equals(Grouping.ShortSource(o.Source), "Ntfs", StringComparison.OrdinalIgnoreCase) && o.EventId == "55");
@@ -251,7 +254,7 @@ namespace DiagBIG.Core
                 var repairKeys = repairFails.Select(o => o.SummaryKey).Distinct().ToList();
                 string what = repairNotSource ? "arquivos do Windows corrompidos que o reparo não conseguiu consertar. "
                                               : "o código do DISM só indica que faltou a origem do reparo ou que o comando foi digitado errado, não defeito de disco. ";
-                string todo = diskEvents && repairNotSource
+                string todo = swap && repairNotSource
                     ? "Junto com os eventos de disco/NTFS, tratar como disco com falha: trocar o disco, não reinstalar no mesmo."
                     : (diskEvents ? "Os eventos de disco acima são tratados à parte. Para o Windows: refazer o DISM com a sintaxe certa e, se pedir origem, usar /Source com um ISO da mesma versão."
                                   : "Sem evento de disco nos logs: tentar DISM com /Source de um ISO da mesma versão; se falhar de novo, reinstalar o Windows limpo; se a corrupção voltar, suspeitar do disco/RAM.");
@@ -287,7 +290,7 @@ namespace DiagBIG.Core
                 result.Add("Banco corrompido/caindo sem causa de hardware nos logs do Windows. Mesmo assim suspeitar de RAM (teste de memória), " +
                            "disco (chkdsk) e desligamentos forçados; checar a versão do MariaDB/MySQL.");
             if (dbCrashes >= Config.CrashLoopThreshold)
-                result.Add("Banco em LOOP DE CRASH (" + dbCrashes + " quedas no período): o serviço cai e reinicia sozinho. " +
+                result.Add("Banco em LOOP DE CRASH (" + dbCrashes + " quedas hoje): o serviço cai e reinicia sozinho. " +
                            "Tentar subir com innodb_force_recovery=1 ou 2, somente, com a porta 3307 para manutenção; se não resolver, acionar a equipe técnica. Não deixar o sistema gravando nele.");
 
             // 5a) banco que não sobe: InnoDB aborta na inicialização (vai para o topo da lista)

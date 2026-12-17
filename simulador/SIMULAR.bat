@@ -21,7 +21,7 @@ if not exist "%DIAG%" set DIAG=%~dp0DiagBIG.exe
 
 :menu
 echo.
-echo ===== SIMULADOR DiagBIG 1.7.4 =====
+echo ===== SIMULADOR DiagBIG 1.7.5 =====
 echo  Eventos do Windows:
 echo   1 - Disco: bad block (disk 7, com ID Harddisk0\DR0)   -^> TROCAR DISCO
 echo   2 - NTFS 55 com "volume ??" (sem unidade)               -^> Unidade NAO INFORMADA
@@ -70,6 +70,10 @@ echo  Novidades da 1.7.4 (cenarios 36 e 37; P roda e confere tudo, leva ~10 min 
 echo  36 - .err com tabelas entre crases (InnoDB 10.4)        -^> so tabelas, sem linha da bateria
 echo  37 - .err maior que 10 MB com erro antigo no comeco     -^> varredura do arquivo inteiro
 echo   P - TESTES DA 1.7.4 EM SEQUENCIA (A tabelas, C depois do reparo, B arquivo grande) e restaura o .err
+echo  Novidades da 1.7.5 (troca so por Critico/Erro de disk/Ntfs; banco so pelo .err de HOJE):
+echo  38 - .err com erro grave datado de ONTEM                  -^> NAO manda reinstalar (so hoje decide)
+echo  39 - Avisos disk 153 (60x) e 51, aviso 129, erro volmgr   -^> NAO manda trocar o servidor
+echo   Q - TESTES DA 1.7.5 EM SEQUENCIA (saudavel, indiretos, disk 7, Ntfs 55, .err de ontem, .err de hoje), ~10 min
 echo   N - OS 8 CASOS DO N1 EM SEQUENCIA (limpa os logs, usa --dias 7, confere QUEM ACIONAR, restaura)
 echo   T - TODOS DE UMA VEZ: 14, 15, 16, 18, 6, 10, 12, coleta, mostra tudo e restaura (11, 9, 19, 17)
 echo  Coleta e limpeza:
@@ -86,6 +90,7 @@ if /i "%op%"=="L" goto limpar
 if /i "%op%"=="T" goto todos
 if /i "%op%"=="N" goto casos
 if /i "%op%"=="P" goto casos174
+if /i "%op%"=="Q" goto casos175
 if /i "%op%"=="R" goto relteste
 if "%op%"=="25" goto preparabotao
 echo opcao %op% >> "%LOG%"
@@ -171,6 +176,17 @@ echo ==== TESTES 1.7.4 ==== >> "%LOG%"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0casos174.ps1" -Diag "%DIAG%" -Pasta "%~dp0." -Saida "%OUT%\Simulador_casos174-resultado.txt"
 echo.
 echo Resultado salvo em %OUT%\Simulador_casos174-resultado.txt
+goto menu
+
+:casos175
+if not exist "%DIAG%" (echo DiagBIG.exe nao encontrado. & goto menu)
+echo Isto APAGA os logs Sistema e Aplicativo desta VM antes de cada caso e mexe no .err (restaura no fim).
+set /p ok=Digite SIM para continuar: 
+if /i not "%ok%"=="SIM" goto menu
+echo ==== TESTES 1.7.5 ==== >> "%LOG%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0casos175.ps1" -Diag "%DIAG%" -Pasta "%~dp0." -Saida "%OUT%\Simulador_casos175-resultado.txt"
+echo.
+echo Resultado salvo em %OUT%\Simulador_casos175-resultado.txt
 goto menu
 
 :todos

@@ -43,7 +43,7 @@ function Com-Servico($bloco) {
     }
 }
 
-function Linhas-Err($linhas) {
+function Linhas-Err($linhas, $quando = $null) {
     $f = Achar-Err
     if (-not $f) { Write-Host "NAO ACHEI o .err. Passe o caminho: simular.ps1 -Err <arquivo>" -ForegroundColor Red; return }
     Com-Servico {
@@ -52,7 +52,8 @@ function Linhas-Err($linhas) {
         # Assim um my.ini que voce colocar na VM nunca e trocado por uma copia velha.
         $jaAlterado = (Get-Content -Path $f -Encoding Default | Where-Object { $_ -match 'SIMULADOR-DIAGBIG' }).Count -gt 0
         if (-not $jaAlterado -or -not (Test-Path $bak)) { Copy-Item $f $bak -Force; Write-Host "Copia de seguranca: $bak" }
-        $t = (Get-Date).AddMinutes(-5).ToString("yyyy-MM-dd HH:mm:ss")
+        if (-not $quando) { $quando = (Get-Date).AddMinutes(-5) }
+        $t = $quando.ToString("yyyy-MM-dd HH:mm:ss")
         $linhas | ForEach-Object { Add-Content -Path $f -Value ($t + " " + $_) -Encoding Default }
         Write-Host "Linhas gravadas em $f"
     }
@@ -425,6 +426,20 @@ function Err-Grande {
     }
 }
 
+# 39 (1.7.5): sinais de disco que NAO podem mais mandar trocar o servidor: avisos disk 153 (60x) e 51, aviso 129 e erro de
+# outra fonte (volmgr). So Critico/Erro de disk/Ntfs no periodo decide a troca.
+function Sinais-Indiretos {
+    for ($i = 0; $i -lt 60; $i++) {
+        Write-EventLog -LogName System -Source "disk" -EventId 153 -EntryType Warning -Message "A operacao de ES no endereco de bloco logico 0xde94440 para o Disco 0 (nome PDO: \Device\00000041) foi repetida."
+    }
+    Write-Host "Evento gravado: disk 153 (60x, Aviso)"
+    Evento "disk" 51 "Erro detectado no dispositivo \Device\Harddisk0\DR0 durante uma operacao de paginacao." "Warning"
+    foreach ($f in @("volmgr", "storahci")) {
+        try { Write-EventLog -LogName System -Source $f -EventId $(if ($f -eq "volmgr") { 49 } else { 129 }) -EntryType $(if ($f -eq "volmgr") { "Error" } else { "Warning" }) -Message "Evento simulado ($f)." -ErrorAction Stop; Write-Host "Evento gravado: $f" }
+        catch { Write-Host "Fonte $f nao registrada no log Sistema desta VM (ignorado): $($_.Exception.Message)" }
+    }
+}
+
 switch ($Cenario) {
  1 { Evento "disk" 7 "O dispositivo \Device\Harddisk0\DR0 tem um bloco invalido (bad block)." }
  2 { Evento "Ntfs" 55 "Corrupcao detectada na estrutura do sistema de arquivos, no volume ??." }
@@ -482,5 +497,10 @@ switch ($Cenario) {
  35 { Reinicio-1074 }
  36 { Err-Crases }
  37 { Err-Grande }
+ 38 { Linhas-Err @(
+      "0 [ERROR] InnoDB: Database page corruption on disk or a failed file read of tablespace ibdata1 page [page id: space=0, page number=7]. You may have to recover from a backup.",
+      "0 [ERROR] InnoDB: Assertion failure in file row0sel.cc line 3410",
+      "0 [ERROR] Plugin 'InnoDB' init function returned error.") ((Get-Date).Date.AddDays(-1).AddHours(15)) }
+ 39 { Sinais-Indiretos }
  default { Write-Host "Cenario invalido." }
 }
