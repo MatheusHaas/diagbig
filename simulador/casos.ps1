@@ -16,7 +16,7 @@ function Limpar-Logs { wevtutil cl System 2>$null; wevtutil cl Application 2>$nu
 function Cenario($n) { & $Sim -Cenario $n 2>&1 | ForEach-Object { Write-Host ("    " + $_) } }
 
 $casos = @(
-  @{ Nome = "1 NADA ENCONTRADO";          Setup = @();      Restaura = @();       Dest = "NINGU";                 Contem = "" },
+  @{ Nome = "1 NADA ENCONTRADO";          Setup = @();      Restaura = @();       Dest = "N/A \(N.o se aplica\)";Contem = "" },
   @{ Nome = "2 SO TABELAS";               Setup = @(3);     Restaura = @(9);      Dest = "N2 SISTEMA";            Contem = "acertasequenciador" },
   @{ Nome = "3 DISCO RUIM";               Setup = @(1);     Restaura = @();       Dest = "EQUIPE T";              Contem = "TROCAR" },
   @{ Nome = "4 BANCO ALEM DE TABELAS";    Setup = @(6);     Restaura = @(9);      Dest = "EQUIPE T";              Contem = "REINSTALAR" },

@@ -21,7 +21,7 @@ if not exist "%DIAG%" set DIAG=%~dp0DiagBIG.exe
 
 :menu
 echo.
-echo ===== SIMULADOR DiagBIG 1.7.5 =====
+echo ===== SIMULADOR DiagBIG 1.7.6 =====
 echo  Eventos do Windows:
 echo   1 - Disco: bad block (disk 7, com ID Harddisk0\DR0)   -^> TROCAR DISCO
 echo   2 - NTFS 55 com "volume ??" (sem unidade)               -^> Unidade NAO INFORMADA
@@ -70,7 +70,7 @@ echo  Novidades da 1.7.4 (cenarios 36 e 37; P roda e confere tudo, leva ~10 min 
 echo  36 - .err com tabelas entre crases (InnoDB 10.4)        -^> so tabelas, sem linha da bateria
 echo  37 - .err maior que 10 MB com erro antigo no comeco     -^> varredura do arquivo inteiro
 echo   P - TESTES DA 1.7.4 EM SEQUENCIA (A tabelas, C depois do reparo, B arquivo grande) e restaura o .err
-echo  Novidades da 1.7.5 (troca so por Critico/Erro de disk/Ntfs; banco so pelo .err de HOJE):
+echo  Novidades da 1.7.5/1.7.6 (troca so por Critico/Erro de disk/Ntfs com ate 60 dias; banco so pelo .err de HOJE):
 echo  38 - .err com erro grave datado de ONTEM                  -^> NAO manda reinstalar (so hoje decide)
 echo  39 - Avisos disk 153 (60x) e 51, aviso 129, erro volmgr   -^> NAO manda trocar o servidor
 echo   Q - TESTES DA 1.7.5 EM SEQUENCIA (saudavel, indiretos, disk 7, Ntfs 55, .err de ontem, .err de hoje), ~10 min

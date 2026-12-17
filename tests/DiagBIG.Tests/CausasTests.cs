@@ -337,7 +337,7 @@ namespace DiagBIG.Tests
             var d = Data(Block(BlockTag.Power, true, Kp41(0x1A)),
                          Block(BlockTag.Db, false, DbLine("InnoDB: Database page corruption", "corruption")));
             var plan = ActionPlan.Build(d);
-            Assert.StartsWith("VEREDITO: sem erro/crítico de disco ou NTFS no período", plan[0]);
+            Assert.StartsWith("VEREDITO: sem erro/crítico de disco ou NTFS nos últimos 60 dias", plan[0]);
             int chk = plan.FindIndex(x => x.Contains("chkdsk /scan em C:"));
             int dism = plan.FindIndex(x => x.Contains("DISM /Online /Cleanup-Image /RestoreHealth"));
             int reinst = plan.FindIndex(x => x.Contains("reinstalar o Windows"));

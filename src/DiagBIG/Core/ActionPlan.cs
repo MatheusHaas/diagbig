@@ -6,7 +6,7 @@ namespace DiagBIG.Core
 {
     /// <summary>
     /// "O que fazer": passo a passo para o suporte. Duas rotas:
-    /// troca do disco/servidor SÓ com evento Crítico/Erro de disk/Ntfs no período (<see cref="SwapFilter"/>; nenhum outro sinal decide a troca);
+    /// troca do disco/servidor SÓ com evento Crítico/Erro de disk/Ntfs dos últimos 60 dias (<see cref="SwapFilter"/>; nenhum outro sinal decide a troca);
     /// sem isso = tentar reparar o Windows (chkdsk, DISM, SFC) e só depois reinstalar.
     /// Indício dos logs, não prova.
     /// </summary>
@@ -67,7 +67,7 @@ namespace DiagBIG.Core
         {
             var plan = new List<string>();
             var disk = Occ(d, BlockTag.Disk).ToList();
-            // Troca do disco/servidor: SÓ o filtro do SwapFilter (Crítico/Erro de disk/Ntfs no período). Nada abaixo altera isso.
+            // Troca do disco/servidor: SÓ o filtro do SwapFilter (Crítico/Erro de disk/Ntfs dos últimos 60 dias). Nada abaixo altera isso.
             var swapEv = SwapFilter.Events(d);
 
             var power = Occ(d, BlockTag.Power).ToList();
@@ -118,7 +118,7 @@ namespace DiagBIG.Core
                 }
             }
             if (noteParts.Count > 0)
-                d.PostRepairNote = "TERMINAL SAUDÁVEL: sem erro/crítico de disco ou NTFS no período; " + string.Join("; ", noteParts.ToArray()) + ". Os erros listados abaixo são ANTERIORES a isso: não reinstalar. " +
+                d.PostRepairNote = "TERMINAL SAUDÁVEL: sem erro/crítico de disco ou NTFS " + SwapFilter.Window + "; " + string.Join("; ", noteParts.ToArray()) + ". Os erros listados abaixo são ANTERIORES a isso: não reinstalar. " +
                                    "Confirmar agora: CHECK TABLE nas tabelas que deram erro e bigupdate, acertaestrutura e acertasequenciador sem erro. " +
                                    "Depois de algumas horas de uso, rodar o DiagBIG de novo; se os erros voltarem, aí sim acionar a equipe técnica.";
             var repairCodes = repair.Select(o => o.SummaryKey).Distinct().ToList();
@@ -180,7 +180,7 @@ namespace DiagBIG.Core
                     d.N1Kind = N1Case.TrocarDisco; d.N1Dest = "EQUIPE TÉCNICA";
                     n1.Add("AÇÃO: Acione a equipe técnica para TROCAR O SERVIDOR/DISCO e reinstalar. Não reinstalar neste disco.");
                     var badEv = swapEv.Where(Hypotheses.IsBadSector).ToList();
-                    n1.Add("Motivo: " + swapEv.Count + " evento(s) Crítico/Erro de disco/NTFS no período no log Sistema: " + SwapFilter.Describe(swapEv) + "." +
+                    n1.Add("Motivo: " + swapEv.Count + " evento(s) Crítico/Erro de disco/NTFS " + SwapFilter.Window + " no log Sistema: " + SwapFilter.Describe(swapEv) + "." +
                            (badEv.Count > 0 ? " Setor defeituoso em " + Hypotheses.BadSectorWhere(badEv, d.SingleDiskModel) + "." : ""));
                 }
                 else if (dbDamaged && tabOnly && !ramSuspect)
@@ -274,7 +274,7 @@ namespace DiagBIG.Core
 
             if (fatalDisk)
             {
-                plan.Add("VEREDITO: DISCO COM DEFEITO GRAVE (" + swapEv.Count + " evento(s) Crítico/Erro de disco/NTFS no período: " + SwapFilter.Describe(swapEv) + "). NÃO reinstalar nem restaurar neste disco/servidor: TROCAR o disco (ou o servidor).");
+                plan.Add("VEREDITO: DISCO COM DEFEITO GRAVE (" + swapEv.Count + " evento(s) Crítico/Erro de disco/NTFS " + SwapFilter.Window + ": " + SwapFilter.Describe(swapEv) + "). NÃO reinstalar nem restaurar neste disco/servidor: TROCAR o disco (ou o servidor).");
                 plan.Add(step(save));
                 plan.Add(step("NÃO rodar chkdsk /r, DISM nem SFC neste disco antes da cópia: forçam leitura e escrita num disco que está morrendo. SMART OK não descarta o disco; o setor ruim pode já ter sido remapeado."));
                 plan.Add(step("Trocar o disco por um novo (SSD/HD de marca; no servidor, de preferência 2 discos em espelho/RAID 1 e cópia automática para fora do servidor) ou migrar para outro servidor."));
@@ -300,7 +300,7 @@ namespace DiagBIG.Core
                         plan.Add(step("Energia: " + unexpected + " desligamento(s) inesperado(s). Usar no-break (nobreak) com bateria boa no servidor; queda de energia corrompe banco."));
                     return plan;
                 }
-                plan.Add("VEREDITO: sem erro/crítico de disco ou NTFS no período (não é caso de trocar o servidor/disco). Dá para tentar reparar antes de reinstalar, nesta ordem (parar quando o problema sumir).");
+                plan.Add("VEREDITO: sem erro/crítico de disco ou NTFS " + SwapFilter.Window + " (não é caso de trocar o servidor/disco). Dá para tentar reparar antes de reinstalar, nesta ordem (parar quando o problema sumir).");
                 plan.Add(step(save));
                 DiagItem tabItem = d.Diagnosis.FirstOrDefault(i => i.Area.StartsWith("TABELA")), sysItem = d.Diagnosis.FirstOrDefault(i => i.Area.StartsWith("ARQUIVOS")),
                          motItem = d.Diagnosis.FirstOrDefault(i => i.Area.StartsWith("MOTOR"));

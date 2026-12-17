@@ -255,16 +255,16 @@ namespace DiagBIG.Core
                 var swapEv = SwapFilter.Events(d);
                 if (swapEv.Count > 0)
                 {
-                    diskParts.Add("disco com defeito (" + swapEv.Count + " Crítico/Erro de disco/NTFS no período: " + SwapFilter.Describe(swapEv) + ")" + (smartBad ? "; SMART em atenção" : ""));
+                    diskParts.Add("disco com defeito (" + swapEv.Count + " Crítico/Erro de disco/NTFS " + SwapFilter.Window + ": " + SwapFilter.Describe(swapEv) + ")" + (smartBad ? "; SMART em atenção" : ""));
                     diskActs.Add("backup agora e trocar o disco/servidor");
                 }
                 else if (badSectors > 0 || smartBad)
                 {
                     var r = new List<string>();
-                    if (badSectors > 0) r.Add(badSectors + " bad block antes do período");
+                    if (badSectors > 0) r.Add(badSectors + " bad block com mais de " + Config.SwapMaxAgeDays + " dias");
                     if (smartBad) r.Add("SMART em atenção");
-                    diskParts.Add("sinal de disco sem erro/crítico no período (" + string.Join("; ", r.ToArray()) + ")");
-                    diskActs.Add("backup e acompanhar (chkdsk /scan e ferramenta do fabricante); não é caso de trocar o disco/servidor sem erro/crítico de disco ou NTFS no período");
+                    diskParts.Add("sinal de disco sem erro/crítico " + SwapFilter.Window + " (" + string.Join("; ", r.ToArray()) + ")");
+                    diskActs.Add("backup e acompanhar (chkdsk /scan e ferramenta do fabricante); não é caso de trocar o disco/servidor sem erro/crítico de disco ou NTFS " + SwapFilter.Window + "");
                 }
                 else if (disk.Count > 0 || ntfs55 > 0) { diskParts.Add(disk.Count + " evento(s) de disco/NTFS" + (ntfs55 > 0 ? " (inclui NTFS 55)" : "")); diskActs.Add("backup, chkdsk /scan e ferramenta do fabricante; se voltar, suspeitar de disco, cabo ou controladora"); }
                 // Disco com evidência forte vem antes da RAM, salvo prova direta de RAM (WHEA ou teste do Windows falhou).

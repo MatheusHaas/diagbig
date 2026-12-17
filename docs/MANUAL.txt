@@ -175,12 +175,12 @@ UNIDADE E HISTÓRICO DE DISCO
   caso o relatório diz isso e, se o PC tem um só disco físico, que o evento é dele.
   Bloco "HISTÓRICO DE DISCO/NTFS ANTES DO PERÍODO": erros de disco/NTFS mais antigos que
   o período escolhido, enquanto o log do Windows ainda os guarda (linha DISCO (HISTÓRICO)
-  no RESUMO). Só para consulta: não decide a troca do disco (1.7.5); NTFS 55 antigo
+  no RESUMO). Para a troca do disco só conta o que tiver até 60 dias (1.7.6); NTFS 55 antigo
   pede chkdsk /scan.
 
 BAD BLOCK, RELÓGIO E MY.INI NO "PARA O N1" (1.6.6)
-  - Bad block (disk 7) manda TROCAR O DISCO quando está no período (1.7.5: é Erro de disk);
-    antes do período fica no histórico e só informa (acompanhar com SMART e chkdsk /scan).
+  - Bad block (disk 7) manda TROCAR O DISCO quando tem até 60 dias (1.7.6: é Erro de disk);
+    mais antigo fica no histórico e só informa (acompanhar com SMART e chkdsk /scan).
     O Motivo mostra o ID do disco (\Device\Harddisk0\DR0).
   - RELÓGIO: o relatório lê as mudanças de hora do Windows maiores que 1 dia (Kernel-General 1).
     Detectando, o N1 manda ORIENTAR O TÉCNICO DA FARMÁCIA (não é trabalho do N1/N2): bateria da placa-mãe (CR2032) fraca ou data errada na BIOS; com a
@@ -199,14 +199,17 @@ BOTÃO TESTAR MEMÓRIA (mdsched)
 TROCA DO SERVIDOR/DISCO: O ÚNICO FILTRO (1.7.5)
   O caso "TROCAR O SERVIDOR/DISCO e reinstalar" é decidido SÓ por este filtro, o mesmo
   de um modo de exibição personalizado do Visualizador de Eventos:
-    - Log: Sistema, no período escolhido (7/30/90 dias).
+    - Log: Sistema, evento com 60 dias ou menos (1.7.6), qualquer que seja o período
+      escolhido: com 7 ou 30 dias, o histórico antes do período também conta se tiver
+      até 60 dias; com 90 dias, o que passa de 60 dias não conta.
     - Fontes: disk (ou Disk), Ntfs (Microsoft-Windows-Ntfs), Ntfs (Ntfs),
       NtfsLog_<código> (o código muda de um Windows para outro) e Ntfs-UBPM.
     - Nível: CRÍTICO e ERRO. Aviso e Informação não contam.
   Um evento que passe no filtro basta. NADA MAIS decide a troca: SMART, DISM/SFC
   com falha, banco recém-instalado, avisos disk 153/51/52 e reset 129, erros de
-  outras fontes (volmgr, storahci, iaStor, controladoras RAID), RAM e o histórico de
-  disco antes do período continuam no relatório só como informação.
+  outras fontes (volmgr, storahci, iaStor, controladoras RAID), RAM e eventos de
+  disco com mais de 60 dias continuam no relatório só como informação.
+  Quando ninguém precisa ser acionado, QUEM ACIONAR mostra "N/A (Não se aplica)".
 
 .err SÓ DE HOJE (1.7.5)
   O que decide os casos do banco (só tabelas, reinstalar, terminal saudável, ONDE
@@ -220,7 +223,7 @@ TROCA DO SERVIDOR/DISCO: O ÚNICO FILTRO (1.7.5)
 
 O QUE FAZER (PASSO A PASSO)
   Vem depois de ONDE ESTÁ O PROBLEMA. Duas rotas:
-  - Disco com defeito grave (Crítico/Erro de disk/Ntfs no período, veja o filtro
+  - Disco com defeito grave (Crítico/Erro de disk/Ntfs dos últimos 60 dias, veja o filtro
     acima): TROCAR o disco/servidor. Não reinstalar nem restaurar no
     mesmo disco; copiar os dados antes e não rodar chkdsk /r, DISM ou SFC nele.
   - Sem isso: salvar os dados, testar a RAM se houver indício,
@@ -301,7 +304,7 @@ TELA ESSENCIAL (QUEM ACIONAR)
 Ao abrir, a tela mostra só o necessário para decidir e repassar: QUEM ACIONAR,
 PARA O N1, identificação (PC, IP, Windows), sistema operacional, unidades e um
 bloco curto do caso. Os 8 casos:
-  1. Nada encontrado ............ sem encaminhamento.
+  1. Nada encontrado ............ N/A (Não se aplica): sem encaminhamento.
   2. Só tabelas danificadas (no .err de hoje) ... N2 SISTEMA, sem dump e sem reinstalar:
      confirmar no .err (só tabela, sem erro de página/ibdata1/redo log) e
      chkdsk /scan; my.ini com innodb_force_recovery=1 ou 2 (nunca 3+), porta
@@ -331,7 +334,7 @@ movimento, em balcões, caixas e terminais (servidor só combinando); programas
 de terceiros podem perder registros WMI próprios. Depois, rodar de novo
 bigupdate, acertaestrutura e acertasequenciador.
   3. Disco com defeito .......... EQUIPE TÉCNICA: trocar disco/servidor. Só com
-     evento Crítico/Erro de disk/Ntfs no período (veja TROCA DO SERVIDOR/DISCO).
+     evento Crítico/Erro de disk/Ntfs dos últimos 60 dias (veja TROCA DO SERVIDOR/DISCO).
      Mostra o disco com erro e os reinícios/desligamentos.
   4. Banco danificado além de tabelas, sem disco ruim ... EQUIPE TÉCNICA:
      reinstalar no mesmo terminal. Só com erro do banco de HOJE (veja .err SÓ DE HOJE).

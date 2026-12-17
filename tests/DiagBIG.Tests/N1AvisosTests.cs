@@ -55,12 +55,20 @@ namespace DiagBIG.Tests
         }
 
         [Fact]
-        public void BadBlockAntesDoPeriodo_NaoDecideTroca()
+        public void BadBlockComMaisDe60Dias_NaoDecideTroca()
         {
-            // 1.7.5: o histórico antes do período é só consulta.
+            // 1.7.6: só Crítico/Erro de disk/Ntfs com até 60 dias decide a troca.
+            var n1 = new System.Collections.Generic.List<string>();
+            ActionPlan.Build(Data(Block(BlockTag.DiskOld, BadBlock(Now.AddDays(-61)))), n1);
+            Assert.DoesNotContain(n1, x => x.Contains("TROCAR O SERVIDOR/DISCO"));
+        }
+
+        [Fact]
+        public void BadBlockAntesDoPeriodo_ComAte60Dias_Troca()
+        {
             var n1 = new System.Collections.Generic.List<string>();
             ActionPlan.Build(Data(Block(BlockTag.DiskOld, BadBlock(Now.AddDays(-40)))), n1);
-            Assert.DoesNotContain(n1, x => x.Contains("TROCAR O SERVIDOR/DISCO"));
+            Assert.Contains("TROCAR O SERVIDOR/DISCO", n1[0]);
         }
 
         [Fact]

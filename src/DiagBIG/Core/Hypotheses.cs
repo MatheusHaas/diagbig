@@ -215,7 +215,7 @@ namespace DiagBIG.Core
             if (badSectors > 0)
                 diskR.Add("Disco com setor defeituoso (bad block, " + badSectors + " ocorrência(s) nos últimos " + Config.BadBlockRecentDays / 30 + " meses; " + BadSectorWhere(recentBad, d.SingleDiskModel) + "): " +
                            (swap ? "acionar o técnico e/ou efetuar a troca do disco/servidor. "
-                                 : "sem erro/crítico de disco ou NTFS no período, por isso NÃO é caso de troca agora: acompanhar (chkdsk /scan) e ver se volta. ") +
+                                 : "sem erro/crítico de disco ou NTFS " + SwapFilter.Window + ", por isso NÃO é caso de troca agora: acompanhar (chkdsk /scan) e ver se volta. ") +
                            "Fazer backup agora. " + (smartBad ? "" : "O SMART não acusou falha, mas SMART OK não descarta o disco: o setor ruim pode já ter sido remapeado ou o disco estar atrás de RAID. ") +
                            "chkdsk /r não conserta disco que está morrendo.");
             int ntfsCorrupt = Occ(d, BlockTag.Disk).Count(o => string.Equals(Grouping.ShortSource(o.Source), "Ntfs", StringComparison.OrdinalIgnoreCase) && o.EventId == "55");

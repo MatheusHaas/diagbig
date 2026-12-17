@@ -48,7 +48,7 @@ function Caso($nome, $setup, $restaura) {
 Say ("######## 1.7.5: DiagBIG " + (Get-Item $Diag).VersionInfo.FileVersion + " ########") Cyan
 
 $a = Caso "A: PC SAUDAVEL" @() @()
-Confere "A saudavel" ((-not ($a.N1 -match "TROCAR|REINSTALAR")) -and $a.Quem -match "NINGU") ("quem: " + $a.Quem)
+Confere "A saudavel" ((-not ($a.N1 -match "TROCAR|REINSTALAR")) -and $a.Quem -match "N/A \(N.o se aplica\)") ("quem: " + $a.Quem)
 
 $b = Caso "B: SINAIS INDIRETOS (60x disk 153, disk 51, volmgr, DISM errado)" @(39, 15) @()
 Confere "B indiretos nao trocam" ((-not ($b.N1 -match "TROCAR O SERVIDOR")) -and -not ($b.Quem -match "EQUIPE T")) ("quem: " + $b.Quem)
@@ -60,7 +60,7 @@ $d = Caso "D: NTFS 55 (Erro)" @(13) @()
 Confere "D Ntfs 55 troca" (($d.N1 -match "TROCAR O SERVIDOR/DISCO") -and ($d.N1 -match "Ntfs 55") -and ($d.Quem -match "EQUIPE T")) ("quem: " + $d.Quem)
 
 $e = Caso "E: .err com erro grave de ONTEM" @(38) @(9)
-Confere "E .err de ontem nao decide" ((-not ($e.N1 -match "REINSTALAR|TROCAR|Acione o N2")) -and ($e.N1 -match "BANCO: s. as linhas do \.err ativo") -and ($e.Quem -match "NINGU")) ("quem: " + $e.Quem)
+Confere "E .err de ontem nao decide" ((-not ($e.N1 -match "REINSTALAR|TROCAR|Acione o N2")) -and ($e.N1 -match "BANCO: s. as linhas do \.err ativo") -and ($e.Quem -match "N/A \(N.o se aplica\)")) ("quem: " + $e.Quem)
 
 $f = Caso "F: .err com o mesmo erro HOJE" @(6) @(9)
 Confere "F .err de hoje reinstala" (($f.N1 -match "REINSTALAR NO MESMO TERMINAL") -and ($f.Quem -match "EQUIPE T")) ("quem: " + $f.Quem)

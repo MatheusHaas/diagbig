@@ -113,7 +113,7 @@ namespace DiagBIG.Windows
             diskOld.Tag = BlockTag.DiskOld;
             foreach (Occurrence o in diskOld.Occurrences) DiskTarget.Annotate(o, volumeLetters, singleDisk, diskMap);
             diskOld.Info.Insert(0, "Erros e críticos de disco/NTFS (inclui bad block, disk 7, Ntfs 55) de antes de " + d.Since.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture) +
-                                   ", enquanto o log do Windows ainda os guarda. Só para consulta: não entram na contagem do período nem decidem a troca do disco/servidor.");
+                                   ", enquanto o log do Windows ainda os guarda. Não entram na contagem do período; para a troca do disco/servidor só contam os Crítico/Erro de disk/Ntfs dos últimos " + Config.SwapMaxAgeDays + " dias.");
             if (diskOld.Occurrences.Count > 0) diskSection.Blocks.Add(diskOld);
             else if (!diskOld.Verified) diskSection.Blocks.Add(diskOld);
             if (diskOld.Occurrences.Count > 0)

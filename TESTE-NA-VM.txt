@@ -3,20 +3,26 @@ OBS: a partir da 1.7.1 o DiagBIG.exe ja traz o botao "Manutencao do banco (force
      Nele: porta de manutencao = 3307, ou a proxima livre se o cliente ja usa a 3307; aplicar o force pede DUAS confirmacoes. Testes: secao "BOTAO Manutencao do banco" abaixo (opcoes 25 a 27 e 31 a 34).
 =========================================
 
+=== 1.7.6: O QUE MUDOU (mesma opcao Q) ===
+- Troca do servidor/disco: o evento Critico/Erro de disk/Ntfs so vale com 60 DIAS OU MENOS, qualquer que seja o periodo
+  (7/30/90). Os eventos do simulador sao de hoje, entao C e D continuam TROCAR. Datas antigas sao cobertas pelos testes
+  unitarios (TrocaHojeTests: 59 dias troca, 61 nao; historico antes do periodo com ate 60 dias troca).
+- QUEM ACIONAR sem encaminhamento: "N/A (Nao se aplica)" (antes "NINGUEM POR ESTE RELATORIO").
+
 === 1.7.5: O QUE TESTAR (cenario pronto: SIMULAR.bat, opcao Q) ===
 Regras novas: (1) TROCAR O SERVIDOR/DISCO so com evento CRITICO ou ERRO do log Sistema das fontes disk, Ntfs,
-Microsoft-Windows-Ntfs, NtfsLog_* (o codigo muda por PC) e Ntfs-UBPM, no periodo. SMART, DISM, banco recem-instalado,
+Microsoft-Windows-Ntfs, NtfsLog_* (o codigo muda por PC) e Ntfs-UBPM, no periodo (1.7.6: com ate 60 dias). SMART, DISM, banco recem-instalado,
 avisos disk 153/51/129, erro de outras fontes (volmgr, storahci...) e historico antes do periodo NAO decidem mais.
 (2) Os casos do BANCO (so tabelas, reinstalar, terminal saudavel) olham so as linhas do .err ativo e os eventos do banco
 com a data de HOJE; dias anteriores ficam so no relatorio, e o PARA O N1 avisa quantos ficaram de fora.
 Como rodar: copie DiagBIG.exe + a pasta simulador para C:\DiagBIG_rel, abra o SIMULAR.bat COMO ADMINISTRADOR, opcao Q
 (digite SIM). Leva ~3 min. Limpa os logs Sistema/Aplicativo antes de cada caso e restaura o .err.
 Resultado: DiagBIG_relatorios\Simulador_casos175-resultado.txt. Esperado (rodado na VM em 17/12/2026: 6/6 OK; opcao N: 8/8 OK):
-  A) PC saudavel ............................................. NINGUEM
+  A) PC saudavel ............................................. N/A (Nao se aplica)
   B) Opcao 39 (60x disk 153, disk 51, storahci 129, volmgr 49 Erro) + 15 (DISM errado) ... N2 SISTEMA, sem TROCAR
   C) Opcao 1 (disk 7 Erro) ................................... EQUIPE TECNICA, TROCAR, "disk 7 (1x)" e o \Device\Harddisk0\DR0
   D) Opcao 13 (Ntfs 55 Erro) ................................. EQUIPE TECNICA, TROCAR, "Ntfs 55 (1x)"
-  E) Opcao 38 (.err com erro grave datado de ONTEM) .......... NINGUEM + linha "BANCO: so as linhas do .err ativo ... de HOJE"
+  E) Opcao 38 (.err com erro grave datado de ONTEM) .......... N/A (Nao se aplica) + linha "BANCO: so as linhas do .err ativo ... de HOJE"
   F) Opcao 6 (o mesmo tipo de erro HOJE) ..................... EQUIPE TECNICA, REINSTALAR NO MESMO TERMINAL
 
 === 1.7.4: O QUE TESTAR (cenario pronto: SIMULAR.bat, opcao P) ===
@@ -182,7 +188,7 @@ N) 1.7.0 - TELA ESSENCIAL POR CASO - simulador\SIMULAR.bat como ADMINISTRADOR, o
    A opcao N pede SIM e depois, para cada caso: limpa os logs Sistema e Aplicativo, aplica o cenario, coleta (--sem-janela --dias 7),
    mostra o texto da tela inicial, confere "QUEM ACIONAR" e restaura. No fim imprime o RESUMO DOS CASOS (OK/DIVERGENTE) e salva
    DiagBIG_relatorios\Simulador_casos-resultado.txt (copie para o compartilhado). Leva uns 10 a 15 minutos. Os casos:
-     1  nada (logs limpos) ............ QUEM ACIONAR: NINGUEM POR ESTE RELATORIO
+     1  nada (logs limpos) ............ QUEM ACIONAR: N/A (Nao se aplica)
      2  cenario 3 (tabela quebrada) ... N2 SISTEMA, "innodb_force_recovery=1 ou 2", porta 3307, "Apos as 20:00: ... EQUIPE TECNICA"
                                      + roteiro do N2: doublewrite=ON, ALTER TABLE, "TIRAR o innodb_force_recovery", bigupdate/acertaestrutura/acertasequenciador
      3  cenario 1 (bad block) ......... EQUIPE TECNICA, TROCAR O SERVIDOR/DISCO, "DISCO COM ERRO" e reinicios

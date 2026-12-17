@@ -98,7 +98,7 @@ namespace DiagBIG.Tests
                     x.DbDataCreated = Now.AddHours(-3);
                 },
                 Block(BlockTag.Disk, disk.ToArray()),
-                Block(BlockTag.DiskOld, Ev("disk", "7", "Erro", Now.AddDays(-45))),
+                Block(BlockTag.DiskOld, Ev("disk", "7", "Erro", Now.AddDays(-75))),
                 Block(BlockTag.Repair, new Occurrence { Time = Now.AddDays(-1), Source = "DISM", Message = "DISM falhou", SummaryKey = RepairLogAnalyzer.DismKey + " 0x80070570" }));
             Assert.NotEqual(N1Case.TrocarDisco, d.N1Kind);
             Assert.DoesNotContain("DISCO COM DEFEITO GRAVE", d.ActionPlan[0]);
@@ -118,6 +118,36 @@ namespace DiagBIG.Tests
             Assert.Equal(N1Case.TrocarDisco, d.N1Kind);
             Assert.StartsWith("VEREDITO: DISCO COM DEFEITO GRAVE", d.ActionPlan[0]);
             Assert.Contains(Grouping.ShortSource(src) + " " + id + " (1x)", d.N1[1]);
+        }
+
+        [Theory]
+        [InlineData(BlockTag.Disk, 0, true)]
+        [InlineData(BlockTag.Disk, 59, true)]
+        [InlineData(BlockTag.Disk, 61, false)]     // período de 90 dias: o que passa de 60 não vale
+        [InlineData(BlockTag.Disk, 85, false)]
+        [InlineData(BlockTag.DiskOld, 45, true)]   // período de 30 dias: o histórico com até 60 dias vale
+        [InlineData(BlockTag.DiskOld, 60, true)]
+        [InlineData(BlockTag.DiskOld, 61, false)]
+        [InlineData(BlockTag.DiskOld, 200, false)]
+        public void Troca_SoComEventoDeAte60Dias(string tag, int diasAtras, bool troca)
+        {
+            var d = Run(null, Block(tag, Ev("Ntfs", "55", "Erro", Now.AddDays(-diasAtras))));
+            Assert.Equal(troca, d.N1Kind == N1Case.TrocarDisco);
+        }
+
+        [Fact]
+        public void EventoDeDiskSemData_NaoTroca()
+        {
+            var o = Ev("disk", "7", "Erro"); o.Time = null;
+            var d = Run(null, Block(BlockTag.Disk, o));
+            Assert.NotEqual(N1Case.TrocarDisco, d.N1Kind);
+        }
+
+        [Fact]
+        public void Motivo_FalaEmUltimos60Dias()
+        {
+            var d = Run(null, Block(BlockTag.Disk, Ev("disk", "7", "Erro")));
+            Assert.Contains("nos últimos 60 dias", d.N1[1]);
         }
 
         [Fact]

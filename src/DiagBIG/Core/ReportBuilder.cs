@@ -250,7 +250,7 @@ namespace DiagBIG.Core
             sb.Append(Sep).Append(NL).Append("  DIAGBIG v").Append(Config.Version).Append(Dash).Append("O ESSENCIAL PARA O N1").Append(NL).Append(Sep).Append(NL).Append(NL);
 
             Title(sb, "QUEM ACIONAR");
-            sb.Append("  ").Append(d.N1Dest ?? "NINGUÉM POR ESTE RELATÓRIO (nenhum indício forte nos logs lidos)").Append(NL).Append(NL);
+            sb.Append("  ").Append(d.N1Dest ?? "N/A (Não se aplica)").Append(NL).Append(NL);
 
             if (d.N1.Count > 0)
             {

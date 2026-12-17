@@ -45,7 +45,7 @@ namespace DiagBIG.Tests
             Assert.Equal(N1Case.Nada, d.N1Kind);
             Assert.Null(d.N1Dest);
             string t = ReportBuilder.BuildEssential(d);
-            Assert.Contains("NINGUÉM POR ESTE RELATÓRIO", t);
+            Assert.Contains("N/A (Não se aplica)", t);
             Assert.Contains("CAIXA01", t);
         }
 

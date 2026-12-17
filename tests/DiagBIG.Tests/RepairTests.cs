@@ -82,7 +82,7 @@ namespace DiagBIG.Tests
             // 0x800f0915 = faltou a origem do reparo (ISO/internet): não prova defeito de disco.
             var d = Data(RepairBlock(Dism), DiskBlock());
             var plan = ActionPlan.Build(d);
-            Assert.StartsWith("VEREDITO: sem erro/crítico de disco ou NTFS no período", plan[0]);
+            Assert.StartsWith("VEREDITO: sem erro/crítico de disco ou NTFS nos últimos 60 dias", plan[0]);
             Assert.DoesNotContain(Hypotheses.Analyze(d), x => x.StartsWith("DISM/SFC já falharam") && x.Contains("trocar o disco"));
         }
 
@@ -93,7 +93,7 @@ namespace DiagBIG.Tests
             string log = "2026-11-16 11:41:10, Error                 DISM   DISM Package Manager: PID=1 failed (hr:0x80070002)\r\n";
             var d = Data(RepairBlock(log), DiskBlock());
             var plan = ActionPlan.Build(d);
-            Assert.StartsWith("VEREDITO: sem erro/crítico de disco ou NTFS no período", plan[0]);
+            Assert.StartsWith("VEREDITO: sem erro/crítico de disco ou NTFS nos últimos 60 dias", plan[0]);
             Assert.DoesNotContain(Hypotheses.Analyze(d), x => x.StartsWith("DISM/SFC já falharam") && x.Contains("trocar o disco"));
         }
 
@@ -102,7 +102,7 @@ namespace DiagBIG.Tests
         {
             var d = Data(RepairBlock(Dism));
             var plan = ActionPlan.Build(d);
-            Assert.StartsWith("VEREDITO: sem erro/crítico de disco ou NTFS no período", plan[0]);
+            Assert.StartsWith("VEREDITO: sem erro/crítico de disco ou NTFS nos últimos 60 dias", plan[0]);
             Assert.Contains(plan, x => x.Contains("/Source:wim:") && x.Contains("/LimitAccess") && x.Contains("reinstalar o Windows limpo"));
         }
 

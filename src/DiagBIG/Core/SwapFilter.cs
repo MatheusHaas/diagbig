@@ -7,8 +7,9 @@ namespace DiagBIG.Core
     /// <summary>
     /// Filtro ÚNICO do veredito "TROCAR O SERVIDOR/DISCO e reinstalar" (caso 3 do N1), igual ao modo de exibição personalizado
     /// do Visualizador de Eventos: log Sistema, fontes disk, Disk, Ntfs (Microsoft-Windows-Ntfs), Ntfs (Ntfs), NtfsLog_&lt;hash&gt; e
-    /// Ntfs-UBPM, níveis CRÍTICO e ERRO, no período escolhido. Nada mais decide a troca: SMART, DISM/SFC, banco recém-instalado,
-    /// avisos (disk 153/51, reset 129), histórico antes do período, RAM e outras fontes (volmgr, storahci, controladoras RAID) só informam.
+    /// Ntfs-UBPM, níveis CRÍTICO e ERRO, com no máximo 60 dias (Config.SwapMaxAgeDays), qualquer que seja o período escolhido
+    /// (período de 7/30 dias: o histórico antes do período também entra se tiver até 60 dias; período de 90: o que passa de 60 não entra). Nada mais decide a troca: SMART, DISM/SFC, banco recém-instalado,
+    /// avisos (disk 153/51, reset 129), eventos com mais de 60 dias, RAM e outras fontes (volmgr, storahci, controladoras RAID) só informam.
     /// O sufixo do NtfsLog_ muda de um Windows para outro, por isso vale qualquer NtfsLog_*.
     /// </summary>
     public static class SwapFilter
@@ -20,8 +21,11 @@ namespace DiagBIG.Core
         public const string LevelCritical = "Crítico";
         public const string LevelError = "Erro";
 
+        /// <summary>"nos últimos 60 dias".</summary>
+        public static readonly string Window = "nos últimos " + Config.SwapMaxAgeDays + " dias";
+
         /// <summary>Texto curto do filtro, para o relatório.</summary>
-        public const string Description = "Crítico/Erro do log Sistema das fontes disk, Ntfs, Microsoft-Windows-Ntfs, NtfsLog_* e Ntfs-UBPM, no período";
+        public static readonly string Description = "Crítico/Erro do log Sistema das fontes disk, Ntfs, Microsoft-Windows-Ntfs, NtfsLog_* e Ntfs-UBPM, " + Window;
 
         public static bool IsSource(string provider)
         {
@@ -41,12 +45,22 @@ namespace DiagBIG.Core
             return o != null && IsLevel(o.Level) && IsSource(o.Source);
         }
 
-        /// <summary>Eventos do período (bloco DISCO verificado) que passam no filtro. O histórico antes do período NÃO entra.</summary>
+        public static DateTime Limit(ReportData d)
+        {
+            DateTime now = d != null && d.CollectedAt > new DateTime(2000, 1, 1) ? d.CollectedAt : DateTime.Now;
+            return now.AddDays(-Config.SwapMaxAgeDays);
+        }
+
+        /// <summary>
+        /// Eventos que passam no filtro e têm no máximo 60 dias: do bloco DISCO (período) e do histórico antes do período.
+        /// Evento sem data não conta.
+        /// </summary>
         public static List<Occurrence> Events(ReportData d)
         {
             if (d == null) return new List<Occurrence>();
-            return d.Sections.SelectMany(s => s.Blocks).Where(b => b.Tag == BlockTag.Disk && b.Verified)
-                    .SelectMany(b => b.Occurrences).Where(Matches).ToList();
+            DateTime limit = Limit(d);
+            return d.Sections.SelectMany(s => s.Blocks).Where(b => (b.Tag == BlockTag.Disk || b.Tag == BlockTag.DiskOld) && b.Verified)
+                    .SelectMany(b => b.Occurrences).Where(o => Matches(o) && o.Time.HasValue && o.Time.Value >= limit).ToList();
         }
 
         public static bool Applies(ReportData d)
