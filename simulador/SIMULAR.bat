@@ -73,7 +73,9 @@ echo   P - TESTES DA 1.7.4 EM SEQUENCIA (A tabelas, C depois do reparo, B arquiv
 echo  Novidades da 1.7.5/1.7.6 (troca so por Critico/Erro de disk/Ntfs com ate 60 dias; banco so pelo .err de HOJE):
 echo  38 - .err com erro grave datado de ONTEM                  -^> NAO manda reinstalar (so hoje decide)
 echo  39 - Avisos disk 153 (60x) e 51, aviso 129, erro volmgr   -^> NAO manda trocar o servidor
-echo   Q - TESTES DA 1.7.5 EM SEQUENCIA (saudavel, indiretos, disk 7, Ntfs 55, .err de ontem, .err de hoje), ~10 min
+echo  40 - disk 7 + Ntfs 55 (Erro) com 61 DIAS (mexe no relogio) -^> NAO troca (limite 60 dias)
+echo  41 - disk 7 + Ntfs 55 (Erro) com 59 DIAS (mexe no relogio) -^> TROCAR O SERVIDOR/DISCO
+echo   Q - TESTES DA 1.7.5/1.7.6 EM SEQUENCIA (saudavel, indiretos, disk 7, Ntfs 55, .err ontem/hoje, 61 e 59 dias), ~4 min
 echo   N - OS 8 CASOS DO N1 EM SEQUENCIA (limpa os logs, usa --dias 7, confere QUEM ACIONAR, restaura)
 echo   T - TODOS DE UMA VEZ: 14, 15, 16, 18, 6, 10, 12, coleta, mostra tudo e restaura (11, 9, 19, 17)
 echo  Coleta e limpeza:

@@ -65,8 +65,14 @@ Confere "E .err de ontem nao decide" ((-not ($e.N1 -match "REINSTALAR|TROCAR|Aci
 $f = Caso "F: .err com o mesmo erro HOJE" @(6) @(9)
 Confere "F .err de hoje reinstala" (($f.N1 -match "REINSTALAR NO MESMO TERMINAL") -and ($f.Quem -match "EQUIPE T")) ("quem: " + $f.Quem)
 
+$g = Caso "G: disk 7 + Ntfs 55 com 61 DIAS (1.7.6)" @(40) @()
+Confere "G 61 dias nao troca" (-not ($g.N1 -match "TROCAR O SERVIDOR")) ("quem: " + $g.Quem)
+
+$h = Caso "H: disk 7 + Ntfs 55 com 59 DIAS (1.7.6)" @(41) @()
+Confere "H 59 dias troca" (($h.N1 -match "TROCAR O SERVIDOR/DISCO") -and ($h.N1 -match "60 dias") -and ($h.Quem -match "EQUIPE T")) ("quem: " + $h.Quem)
+
 Say ""
-Say "================ RESUMO 1.7.5 ================" Cyan
+Say "================ RESUMO 1.7.5 / 1.7.6 ================" Cyan
 foreach ($r in $res) { Say ("  {0,-30} {1,-11} {2}" -f $r.Caso, $r.Resultado, $r.Detalhe) $(if ($r.Resultado -eq "OK") { "Green" } else { "Red" }) }
 Say ("  " + ($res | Where-Object { $_.Resultado -eq "OK" }).Count + "/" + $res.Count + " OK")
 Set-Content -Path $Saida -Value $linhas -Encoding UTF8

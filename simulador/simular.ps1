@@ -440,6 +440,25 @@ function Sinais-Indiretos {
     }
 }
 
+# 40/41 (1.7.6): disk 7 + Ntfs 55 (Erro) com data ANTIGA. O Windows nao grava evento com data passada: para a sincronizacao
+# de hora da VM (VBoxService), volta o relogio, grava e restaura a hora certa. Efeito colateral: Kernel-General 1 (aviso de data/hora).
+# 61 dias = NAO troca (limite de 60); 59 dias = TROCAR O SERVIDOR/DISCO.
+function Disco-Antigo($dias) {
+    $agora = Get-Date
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    Stop-Service VBoxService -Force -ErrorAction SilentlyContinue
+    try {
+        Set-Date $agora.AddDays(-$dias) | Out-Null
+        Write-EventLog -LogName System -Source disk -EventId 7 -EntryType Error -Message "O dispositivo \Device\Harddisk0\DR0 tem um bloco invalido (bad block)."
+        Write-EventLog -LogName System -Source Ntfs -EventId 55 -EntryType Error -Message "Corrupcao detectada na estrutura do sistema de arquivos, no volume C:."
+        Start-Sleep -Seconds 1
+    } finally {
+        Set-Date $agora.Add($sw.Elapsed) | Out-Null
+        Start-Service VBoxService -ErrorAction SilentlyContinue
+    }
+    Write-Host ("Eventos gravados: disk 7 e Ntfs 55 com " + $dias + " dias (" + $agora.AddDays(-$dias).ToString("dd/MM/yyyy") + "); hora restaurada: " + (Get-Date))
+}
+
 switch ($Cenario) {
  1 { Evento "disk" 7 "O dispositivo \Device\Harddisk0\DR0 tem um bloco invalido (bad block)." }
  2 { Evento "Ntfs" 55 "Corrupcao detectada na estrutura do sistema de arquivos, no volume ??." }
@@ -502,5 +521,7 @@ switch ($Cenario) {
       "0 [ERROR] InnoDB: Assertion failure in file row0sel.cc line 3410",
       "0 [ERROR] Plugin 'InnoDB' init function returned error.") ((Get-Date).Date.AddDays(-1).AddHours(15)) }
  39 { Sinais-Indiretos }
+ 40 { Disco-Antigo 61 }
+ 41 { Disco-Antigo 59 }
  default { Write-Host "Cenario invalido." }
 }

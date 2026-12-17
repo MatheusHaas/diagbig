@@ -5,8 +5,10 @@ OBS: a partir da 1.7.1 o DiagBIG.exe ja traz o botao "Manutencao do banco (force
 
 === 1.7.6: O QUE MUDOU (mesma opcao Q) ===
 - Troca do servidor/disco: o evento Critico/Erro de disk/Ntfs so vale com 60 DIAS OU MENOS, qualquer que seja o periodo
-  (7/30/90). Os eventos do simulador sao de hoje, entao C e D continuam TROCAR. Datas antigas sao cobertas pelos testes
-  unitarios (TrocaHojeTests: 59 dias troca, 61 nao; historico antes do periodo com ate 60 dias troca).
+  (7/30/90). Opcao Q ganhou G e H (cenarios 40 e 41: voltam o relogio da VM, gravam disk 7 + Ntfs 55 e restauram a hora):
+    G) 61 dias ... NAO troca (aparece o aviso de data/hora: efeito da mudanca do relogio)
+    H) 59 dias ... EQUIPE TECNICA, TROCAR, "nos ultimos 60 dias"
+  Mostrado na VM em 17/12/2026: 61 dias com periodo 30 e 90 = sem troca; 59 dias = TROCAR.
 - QUEM ACIONAR sem encaminhamento: "N/A (Nao se aplica)" (antes "NINGUEM POR ESTE RELATORIO").
 
 === 1.7.5: O QUE TESTAR (cenario pronto: SIMULAR.bat, opcao Q) ===
