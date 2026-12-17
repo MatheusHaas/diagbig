@@ -51,7 +51,12 @@ namespace DiagBIG.Tests
         [InlineData("Microsoft-Windows-NtfsLog_0123456789abcdef0123456789abcdef", true)]
         [InlineData("Microsoft-Windows-NtfsLog_d96b2cd0aac43352b4764fab0b846be5", true)]
         [InlineData("NtfsLog_0123456789abcdef0123456789abcdef", true)]
-        [InlineData("NtfsLog_", false)]
+        [InlineData("NtfsLog_", true)]                              // 1.7.7: qualquer Ntfs* vale
+        [InlineData("Microsoft-Windows-Ntfs-OutraFonte", true)]
+        [InlineData("ntfs", true)]
+        [InlineData("DISK", true)]
+        [InlineData("disk2", false)]
+        [InlineData("MinhaNtfs", false)]
         [InlineData("volmgr", false)]
         [InlineData("storahci", false)]
         [InlineData("iaStorA", false)]

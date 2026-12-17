@@ -6,17 +6,18 @@ namespace DiagBIG.Core
 {
     /// <summary>
     /// Filtro ÚNICO do veredito "TROCAR O SERVIDOR/DISCO e reinstalar" (caso 3 do N1), igual ao modo de exibição personalizado
-    /// do Visualizador de Eventos: log Sistema, fontes disk, Disk, Ntfs (Microsoft-Windows-Ntfs), Ntfs (Ntfs), NtfsLog_&lt;hash&gt; e
-    /// Ntfs-UBPM, níveis CRÍTICO e ERRO, com no máximo 60 dias (Config.SwapMaxAgeDays), qualquer que seja o período escolhido
+    /// do Visualizador de Eventos: log Sistema, fontes disk/Disk e Ntfs* (Ntfs, Microsoft-Windows-Ntfs, NtfsLog_&lt;hash&gt;, Ntfs-UBPM e
+    /// qualquer outra Ntfs*), níveis CRÍTICO e ERRO, com no máximo 60 dias (Config.SwapMaxAgeDays), qualquer que seja o período escolhido
     /// (período de 7/30 dias: o histórico antes do período também entra se tiver até 60 dias; período de 90: o que passa de 60 não entra). Nada mais decide a troca: SMART, DISM/SFC, banco recém-instalado,
     /// avisos (disk 153/51, reset 129), eventos com mais de 60 dias, RAM e outras fontes (volmgr, storahci, controladoras RAID) só informam.
-    /// O sufixo do NtfsLog_ muda de um Windows para outro, por isso vale qualquer NtfsLog_*.
+    /// O sufixo do NtfsLog_ muda de um Windows para outro; com o curinga Ntfs* qualquer um vale.
     /// </summary>
     public static class SwapFilter
     {
-        /// <summary>Nomes de provedor (sem diferenciar maiúsculas): "disk"/"Disk", "Ntfs", "Microsoft-Windows-Ntfs", "Microsoft-Windows-Ntfs-UBPM".</summary>
-        static readonly string[] ExactSources = { "disk", "Ntfs", "Microsoft-Windows-Ntfs", "Microsoft-Windows-Ntfs-UBPM", "Ntfs-UBPM" };
-        static readonly string[] PrefixSources = { "Microsoft-Windows-NtfsLog_", "NtfsLog_" };
+        /// <summary>Fonte exata "disk" (Disk) e qualquer fonte Ntfs* (sem diferenciar maiúsculas), com ou sem o prefixo "Microsoft-Windows-":
+        /// Ntfs, Microsoft-Windows-Ntfs, Microsoft-Windows-Ntfs-UBPM, Microsoft-Windows-NtfsLog_&lt;código&gt; e outras Ntfs* que o Windows tiver.</summary>
+        const string DiskSource = "disk";
+        const string NtfsPrefix = "Ntfs";
 
         public const string LevelCritical = "Crítico";
         public const string LevelError = "Erro";
@@ -25,14 +26,14 @@ namespace DiagBIG.Core
         public static readonly string Window = "nos últimos " + Config.SwapMaxAgeDays + " dias";
 
         /// <summary>Texto curto do filtro, para o relatório.</summary>
-        public static readonly string Description = "Crítico/Erro do log Sistema das fontes disk, Ntfs, Microsoft-Windows-Ntfs, NtfsLog_* e Ntfs-UBPM, " + Window;
+        public static readonly string Description = "Crítico/Erro do log Sistema das fontes disk e Ntfs*, " + Window;
 
         public static bool IsSource(string provider)
         {
             if (string.IsNullOrEmpty(provider)) return false;
-            foreach (string s in ExactSources) if (string.Equals(provider, s, StringComparison.OrdinalIgnoreCase)) return true;
-            foreach (string s in PrefixSources) if (provider.StartsWith(s, StringComparison.OrdinalIgnoreCase) && provider.Length > s.Length) return true;
-            return false;
+            string shortName = Grouping.ShortSource(provider);
+            return string.Equals(shortName, DiskSource, StringComparison.OrdinalIgnoreCase) ||
+                   shortName.StartsWith(NtfsPrefix, StringComparison.OrdinalIgnoreCase);
         }
 
         public static bool IsLevel(string level)

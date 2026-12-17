@@ -3,6 +3,10 @@ OBS: a partir da 1.7.1 o DiagBIG.exe ja traz o botao "Manutencao do banco (force
      Nele: porta de manutencao = 3307, ou a proxima livre se o cliente ja usa a 3307; aplicar o force pede DUAS confirmacoes. Testes: secao "BOTAO Manutencao do banco" abaixo (opcoes 25 a 27 e 31 a 34).
 =========================================
 
+=== 1.7.7: O QUE MUDOU (mesma opcao Q, 8 casos) ===
+- Fontes da troca: disk/Disk e QUALQUER Ntfs* (curinga), no lugar da lista fixa. O limite de 60 dias e so para esse filtro;
+  o encaminhamento ao N2 por evento de disco nao mudou. Esperado na opcao Q: os mesmos 8/8 da 1.7.6.
+
 === 1.7.6: O QUE MUDOU (mesma opcao Q) ===
 - Troca do servidor/disco: o evento Critico/Erro de disk/Ntfs so vale com 60 DIAS OU MENOS, qualquer que seja o periodo
   (7/30/90). Opcao Q ganhou G e H (cenarios 40 e 41: voltam o relogio da VM, gravam disk 7 + Ntfs 55 e restauram a hora):

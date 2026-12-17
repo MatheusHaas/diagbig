@@ -202,8 +202,9 @@ TROCA DO SERVIDOR/DISCO: O ÚNICO FILTRO (1.7.5)
     - Log: Sistema, evento com 60 dias ou menos (1.7.6), qualquer que seja o período
       escolhido: com 7 ou 30 dias, o histórico antes do período também conta se tiver
       até 60 dias; com 90 dias, o que passa de 60 dias não conta.
-    - Fontes: disk (ou Disk), Ntfs (Microsoft-Windows-Ntfs), Ntfs (Ntfs),
-      NtfsLog_<código> (o código muda de um Windows para outro) e Ntfs-UBPM.
+    - Fontes: disk (ou Disk) e qualquer Ntfs* (1.7.7): Ntfs (Microsoft-Windows-Ntfs),
+      Ntfs (Ntfs), NtfsLog_<código> (o código muda de um Windows para outro),
+      Ntfs-UBPM e outras que comecem com Ntfs.
     - Nível: CRÍTICO e ERRO. Aviso e Informação não contam.
   Um evento que passe no filtro basta. NADA MAIS decide a troca: SMART, DISM/SFC
   com falha, banco recém-instalado, avisos disk 153/51/52 e reset 129, erros de
